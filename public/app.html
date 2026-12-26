@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cahier Turbo — Révision IA</title>
 <meta name="description" content="Cahier Turbo : transforme tes cours, fichiers et photos de cahier en notes claires, cartes mémoire, quiz et examens blancs avec l'IA.">
 <meta name="theme-color" content="#1d4ed8">
@@ -11,7 +11,11 @@
 <meta property="og:title" content="Cahier Turbo — Révision IA">
 <meta property="og:description" content="Transforme tes cours, fichiers et photos de cahier en fiches claires, cartes mémoire, quiz et examens blancs.">
 <meta property="og:url" content="https://cahier-turbo.lovable.app/app.html">
-<meta property="og:image" content="https://cahier-turbo.lovable.app/icon-512.png">
+<meta property="og:image" content="https://cahier-turbo.lovable.app/apercu.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cahier Turbo : ton cours en photo, ta fiche prête.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -23,15 +27,15 @@
   <header class="top">
     <span class="brand">Cahier <span class="hl">Turbo</span></span>
     <div class="row">
-      <button type="button" id="btnInstall" class="chip blue" hidden>📲 Installer</button>
-      <button type="button" id="badgePlan" class="chip gold">⭐ Passer Premium</button>
+      <button type="button" id="btnInstall" data-ic="installer" class="chip blue" hidden>Installer</button>
+      <button type="button" id="badgePlan" data-ic="etoile" class="chip gold">Passer Premium</button>
     </div>
   </header>
 
-  <nav class="tabs">
-    <button type="button" data-tab="cours" class="tab on">✏️ Mon Cours</button>
-    <button type="button" data-tab="reviser" class="tab">🧠 Réviser</button>
-    <button type="button" data-tab="biblio" class="tab">📚 Cahiers (<span id="libCount">0</span>)</button>
+  <nav class="tabs" aria-label="Menu principal">
+    <button type="button" data-tab="cours" data-ic="cours" class="tab on">Mon Cours</button>
+    <button type="button" data-tab="reviser" data-ic="reviser" class="tab">Réviser</button>
+    <button type="button" data-tab="biblio" data-ic="cahiers" class="tab"><span>Cahiers (<span id="libCount">0</span>)</span></button>
   </nav>
 
   <section id="tab-cours">
@@ -42,20 +46,20 @@
       </div>
       <input id="courseTitle" type="text" maxlength="200" placeholder="Ex : Chapitre 3 — La photosynthèse">
       <div class="grid3">
-        <label class="imp blue">📄 Fichier<input id="fileInput" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.doc,.ppt" hidden></label>
-        <label class="imp gold">📷 Photo<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden></label>
-        <label class="imp gold">🖼️ Galerie<input id="galleryInput" type="file" accept="image/*" multiple hidden></label>
+        <label class="imp blue" data-ic="fichier">Fichier<input id="fileInput" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.doc,.ppt" class="sr"></label>
+        <label class="imp gold" data-ic="photo">Photo<input id="cameraInput" type="file" accept="image/*" capture="environment" class="sr"></label>
+        <label class="imp gold" data-ic="galerie">Galerie<input id="galleryInput" type="file" accept="image/*" multiple class="sr"></label>
       </div>
       <p class="muted">PDF, Word (.docx), PowerPoint (.pptx), texte, ou photos de ton cahier.</p>
-      <button type="button" id="btnVoice" class="btn soft">🎙️ Dicter le cours à l'oral</button>
+      <button type="button" id="btnVoice" data-ic="micro" class="btn soft">Dicter le cours à l'oral</button>
       <div class="between">
         <label for="courseText" class="label">Contenu du cours</label>
         <span id="wordCounter" class="muted">0 mot</span>
       </div>
       <textarea id="courseText" rows="9" placeholder="Colle ton cours ici, importe un fichier ou prends une photo de ton cahier..."></textarea>
       <div class="grid2">
-        <button type="button" id="btnSave" class="btn dark">💾 Enregistrer le cahier</button>
-        <button type="button" id="btnGenerate" class="btn primary">⚡ Générer mes révisions</button>
+        <button type="button" id="btnSave" data-ic="enregistrer" class="btn dark">Enregistrer le cahier</button>
+        <button type="button" id="btnGenerate" data-ic="eclair" class="btn primary">Générer mes révisions</button>
       </div>
     </div>
   </section>
@@ -63,27 +67,27 @@
   <section id="tab-reviser" hidden>
     <p id="reviewTitle" class="review-title"></p>
     <div class="subtabs">
-      <button type="button" data-sub="notes" class="tab on">📝 Notes</button>
-      <button type="button" data-sub="cards" class="tab">🗂️ Cartes</button>
-      <button type="button" data-sub="quiz" class="tab"><span class="lock">🔒 </span>Quiz</button>
-      <button type="button" data-sub="exam" class="tab"><span class="lock">🔒 </span>Examen 30m</button>
-      <button type="button" data-sub="tutor" class="tab"><span class="lock">🔒 </span>Tuteur IA</button>
+      <button type="button" data-sub="notes" data-ic="notes" class="tab on">Notes</button>
+      <button type="button" data-sub="cards" data-ic="cartes" class="tab">Cartes</button>
+      <button type="button" data-sub="quiz" data-ic="quiz" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Quiz</button>
+      <button type="button" data-sub="exam" data-ic="examen" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Examen</button>
+      <button type="button" data-sub="tutor" data-ic="tuteur" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Tuteur</button>
     </div>
 
     <div id="view-notes" class="paper">
-      <div class="between"><h2>📝 Notes claires</h2><button type="button" id="btnRegen" class="link">Actualiser</button></div>
+      <div class="between"><h2>Notes claires</h2><button type="button" id="btnRegen" class="link">Actualiser</button></div>
       <div id="notesOutput" class="notes"></div>
     </div>
 
     <div id="view-cards" class="paper" hidden>
-      <div class="between"><h2>🗂️ Cartes mémoire</h2><span id="cardProgress" class="pill"></span></div>
+      <div class="between"><h2>Cartes mémoire</h2><span id="cardProgress" class="pill"></span></div>
       <button type="button" id="card" class="flash"><span id="cardSide" class="side"></span><span id="cardText"></span></button>
       <div id="rateRow" class="grid3">
         <button type="button" data-rate="hard" class="btn red">À revoir</button>
         <button type="button" data-rate="good" class="btn amber">Moyen</button>
-        <button type="button" data-rate="easy" class="btn green">Maîtrisé ✓</button>
+        <button type="button" data-rate="easy" class="btn green">Maîtrisé</button>
       </div>
-      <button type="button" id="btnRestart" class="btn soft" hidden>Recommencer les cartes</button>
+      <button type="button" id="btnRestart" data-ic="retour" class="btn soft" hidden>Recommencer les cartes</button>
       <div id="cardUpsell" class="upsell" hidden>
         <p>Vérifie que tu as bien retenu : Quiz et Examen blanc noté sur 20.</p>
         <button type="button" id="btnUpsell" class="btn primary">Voir Premium</button>
@@ -91,27 +95,27 @@
     </div>
 
     <div id="view-quiz" class="paper" hidden>
-      <h2>✅ Quiz d'entraînement</h2>
+      <h2>Quiz d'entraînement</h2>
       <div id="quizBody" class="stack"></div>
     </div>
 
     <div id="view-exam" class="paper" hidden>
-      <div class="between sticky"><h2>⏱️ Examen blanc</h2><span id="examTimer" class="timer">30:00</span></div>
+      <div class="between sticky"><h2>Examen blanc</h2><span id="examTimer" class="timer">30:00</span></div>
       <div id="examBody" class="stack"></div>
     </div>
 
     <div id="view-tutor" class="paper" hidden>
-      <div class="between"><h2>💬 Tuteur IA</h2><button type="button" id="btnClearChat" class="link">Effacer</button></div>
-      <div id="chat" class="chat" aria-live="polite"></div>
+      <div class="between"><h2>Tuteur IA</h2><button type="button" id="btnClearChat" class="link">Effacer</button></div>
+      <div id="chat" class="chat" role="log" tabindex="0" aria-label="Conversation" aria-live="polite"></div>
       <form id="chatForm" class="row">
-        <input id="chatInput" type="text" maxlength="1500" autocomplete="off" placeholder="Ex : Explique-moi ce point simplement">
-        <button type="submit" id="chatSend" class="btn primary">Envoyer</button>
+        <input id="chatInput" type="text" aria-label="Ta question" maxlength="1500" autocomplete="off" placeholder="Ex : Explique-moi ce point simplement">
+        <button type="submit" id="chatSend" data-ic="envoyer" class="btn primary">Envoyer</button>
       </form>
     </div>
   </section>
 
   <section id="tab-biblio" hidden>
-    <div class="paper"><h2>📚 Mes cahiers enregistrés</h2><div id="library" class="stack"></div></div>
+    <div class="paper"><h2>Mes cahiers enregistrés</h2><div id="library" class="stack"></div></div>
   </section>
 
   <footer>
@@ -135,7 +139,7 @@
       <p>• <strong>MonCash :</strong> 46423070 (Adael Desinor)</p>
       <p>• <strong>NatCash :</strong> 35856811 (Adael Edouard Desinor)</p>
       <p>Envoie ta preuve de paiement sur WhatsApp. Tu recevras un code pour <strong>un seul téléphone</strong>.</p>
-      <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/17249133819?text=Bonjour%2C%20voici%20ma%20preuve%20de%20paiement%20pour%20Cahier%20Turbo%20Premium.">📲 Envoyer sur WhatsApp (+1 724 913 3819)</a>
+      <a class="btn wa" data-ic="partager" target="_blank" rel="noopener" href="https://wa.me/17249133819?text=Bonjour%2C%20voici%20ma%20preuve%20de%20paiement%20pour%20Cahier%20Turbo%20Premium.">Envoyer sur WhatsApp (+1 724 913 3819)</a>
     </div>
     <form id="activateForm" class="stack">
       <label for="codeInput" class="label">Tu as déjà ton code d'activation ?</label>
@@ -148,7 +152,7 @@
 
 <div id="ownerModal" class="overlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="owTitle">
-    <div class="between"><h3 id="owTitle">🔐 Espace Propriétaire</h3><button type="button" class="close" data-close="ownerModal" aria-label="Fermer">✕</button></div>
+    <div class="between"><h3 id="owTitle">Espace Propriétaire</h3><button type="button" class="close" data-close="ownerModal" aria-label="Fermer">✕</button></div>
     <form id="ownerLogin" class="stack">
       <label for="ownerPass" class="label">Mot de passe propriétaire</label>
       <input id="ownerPass" type="password" autocomplete="current-password">
@@ -156,14 +160,14 @@
       <p id="ownerErr" class="msg bad" aria-live="polite"></p>
     </form>
     <div id="ownerDash" class="stack" hidden>
-      <div class="row"><button type="button" id="btnTestAi" class="chip blue">⚡ Tester l'IA</button><span id="aiStatus" class="muted"></span></div>
+      <div class="row"><button type="button" id="btnTestAi" data-ic="eclair" class="chip blue">Tester l'IA</button><span id="aiStatus" class="muted"></span></div>
       <div class="row"><button type="button" id="btnOwnerOut" class="chip red">Se déconnecter de ce téléphone</button></div>
       <form id="issueForm" class="box stack">
         <strong>Créer un code d'activation</strong>
         <p class="warn">Avant de créer un code, vérifie dans ton historique MonCash / NatCash que l'argent est bien arrivé. Une capture d'écran peut être falsifiée.</p>
-        <input id="issueName" type="text" maxlength="60" placeholder="Nom de l'élève">
-        <input id="issueRef" type="text" maxlength="60" placeholder="Numéro de transaction (unique)">
-        <select id="issueDays">
+        <input id="issueName" type="text" aria-label="Nom de l'élève" maxlength="60" placeholder="Nom de l'élève">
+        <input id="issueRef" type="text" aria-label="Numéro de transaction" maxlength="60" placeholder="Numéro de transaction (unique)">
+        <select id="issueDays" aria-label="Durée du code">
           <option value="30">30 jours (1500 HTG)</option>
           <option value="60">60 jours (3000 HTG)</option>
           <option value="90">90 jours (4500 HTG)</option>
@@ -172,7 +176,7 @@
         <p id="issueMsg" class="msg" aria-live="polite"></p>
         <div id="newCode" class="newcode" hidden></div>
       </form>
-      <input id="codeSearch" type="search" placeholder="Chercher un élève, une référence, un code">
+      <input id="codeSearch" type="search" aria-label="Chercher un code" placeholder="Chercher un élève, une référence, un code">
       <div id="codes" class="stack codes"></div>
     </div>
   </div>

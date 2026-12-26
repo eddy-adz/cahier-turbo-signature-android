@@ -10,6 +10,7 @@ function h(tag, props, ...kids) {
   for (const [k, v] of Object.entries(props || {})) {
     if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else if (k === 'class') n.className = v;
+    else if (k === 'ic') n.dataset.ic = v; // icône dessinée par app.css
     else n[k] = v;
   }
   n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
@@ -82,7 +83,7 @@ function toast(msg, bad, keep) {
   clearTimeout(toastTimer);
   t.textContent = msg;
   const offer = msg.includes(LIMIT_FREE);
-  if (offer) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: (ev) => { ev.stopPropagation(); t.hidden = true; openPremium(); } }, '⭐ Voir le Premium'));
+  if (offer) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: (ev) => { ev.stopPropagation(); t.hidden = true; openPremium(); } }, 'Voir le Premium'));
   t.className = bad ? 'toast bad' : 'toast';
   t.hidden = false;
   if (!keep) toastTimer = setTimeout(() => { t.hidden = true; }, offer ? 20000 : bad ? 9000 : 4500);
@@ -181,8 +182,9 @@ const daysLeft = () => Math.max(1, Math.ceil((premiumUntil() - Date.now()) / 864
 function paintPremium() {
   const on = isPremium(), badge = $('badgePlan');
   const soon = !OWNER_SITE && on && daysLeft() <= 3;
-  badge.textContent = OWNER_SITE ? (on ? '👑 Propriétaire' : '🔐 Se connecter')
-    : on ? `${soon ? '⏳' : '👑'} Premium (${daysLeft()} j)` : '⭐ Passer Premium';
+  badge.textContent = OWNER_SITE ? (on ? 'Propriétaire' : 'Se connecter')
+    : on ? `Premium (${daysLeft()} j)` : 'Passer Premium';
+  badge.dataset.ic = on ? (soon ? 'sablier' : 'couronne') : OWNER_SITE ? 'cadenas' : 'etoile';
   badge.className = on ? (soon ? 'chip orange' : 'chip green') : 'chip gold';
   document.querySelectorAll('.lock').forEach((x) => { x.hidden = on; });
   $('cardUpsell').hidden = on || !deckDone(current());
@@ -469,7 +471,8 @@ function stopVoice() {
 }
 function voiceEnded() {
   voice.on = false;
-  $('btnVoice').textContent = '🎙️ Dicter le cours à l\'oral';
+  $('btnVoice').textContent = 'Dicter le cours à l\'oral';
+  $('btnVoice').dataset.ic = 'micro';
 }
 function listen() {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -503,7 +506,8 @@ function toggleVoice() {
   voice.id = target('');
   voice.on = true;
   voice.quick = 0;
-  $('btnVoice').textContent = '⏹️ Arrêter la dictée';
+  $('btnVoice').textContent = 'Arrêter la dictée';
+  $('btnVoice').dataset.ic = 'stop';
   toast('Parle maintenant, ton cours s\'écrit.');
   listen();
 }
@@ -588,7 +592,7 @@ async function generate() {
   if (!c || c.text.trim().length < 40 || wordCount(c.text) < 8) { toast('Ajoute d\'abord ton cours (au moins quelques phrases).', true); return; }
   const { id, text } = c;
   state.busy.add('notes');
-  for (const b of [$('btnGenerate'), $('btnRegen')]) b.disabled = true;
+  for (const b of [$('btnGenerate'), $('btnRegen')]) { b.disabled = true; b.ariaBusy = 'true'; }
   const title = titleOf(c), parts = splitCourse(text.slice(0, MAX_TEXT)), n = parts.length;
   const prog = loadProgress(hashText(title + '\n' + parts.join('\n')), n);
   const kept = () => Object.keys(prog.done).length;
@@ -627,7 +631,7 @@ async function generate() {
   } finally {
     state.busy.delete('notes');
     letSleep();
-    for (const b of [$('btnGenerate'), $('btnRegen')]) b.disabled = false;
+    for (const b of [$('btnGenerate'), $('btnRegen')]) { b.disabled = false; b.ariaBusy = 'false'; }
   }
 }
 const rich = (line) => line.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? h('strong', {}, part) : part));
@@ -635,7 +639,13 @@ function renderNotes() {
   const c = current(), box = $('notesOutput');
   box.replaceChildren();
   window.Plus?.notes(c);
-  if (!c?.notes) { box.append(h('p', {}, 'Ajoute un cours dans l\'onglet « Mon Cours » puis appuie sur « Générer mes révisions ».')); return; }
+  if (!c?.notes) {
+    const ready = !!c?.text?.trim();
+    box.append(h('div', { class: 'empty' },
+      h('p', {}, ready ? 'Ton cours est prêt. L\'IA peut en faire une fiche et des cartes mémoire.' : 'Ajoute d\'abord un cours : une photo, un fichier ou du texte.'),
+      ready ? button('Générer mes révisions', 'btn primary', generate, { ic: 'eclair' }) : button('Ajouter un cours', 'btn primary', () => showTab('cours'), { ic: 'plus' })));
+    return;
+  }
   if (c.source !== undefined && c.source !== c.text) box.append(h('p', { class: 'warn' }, 'Ton cours a changé. Appuie sur « Actualiser » pour mettre les notes à jour.'));
   let list = null;
   for (const raw of String(c.notes).split('\n')) {
@@ -775,7 +785,7 @@ function renderTest(kind) {
     const busy = state.busy.has(kind + ':' + c?.id);
     body.append(
       h('p', {}, exam ? '10 questions à choix multiples et 2 questions rédigées, en 30 minutes. Corrigé par le serveur et noté sur 20.' : '8 questions créées par l\'IA à partir de ton cours, avec explications.'),
-      button(busy ? '⏳ L\'IA prépare les questions...' : exam ? 'Démarrer l\'examen blanc' : 'Générer un quiz', 'btn primary', () => startTest(kind), { disabled: busy }));
+      button(busy ? 'L\'IA prépare les questions...' : exam ? 'Démarrer l\'examen blanc' : 'Générer un quiz', 'btn primary', () => startTest(kind), { disabled: busy, ariaBusy: String(busy) }));
     window.Plus?.scores(c, kind, body);
     return;
   }
@@ -904,24 +914,28 @@ function newCourse() {
 function renderLibrary() {
   const box = $('library');
   box.replaceChildren();
-  if (!state.courses.length) { box.append(h('p', { class: 'muted' }, 'Aucun cahier enregistré pour le moment.')); return; }
+  if (!state.courses.length) {
+    box.append(h('div', { class: 'empty' }, h('p', {}, 'Aucun cahier pour le moment. Ils apparaîtront ici dès que tu ajoutes un cours.'), button('Ajouter un cours', 'btn primary', () => showTab('cours'), { ic: 'plus' })));
+    window.Plus?.library();
+    return;
+  }
   for (const c of state.courses) {
     box.append(h('div', { class: 'book' },
       h('button', { type: 'button', class: 'open', onclick: () => openCourse(c.id) }, h('strong', {}, titleOf(c)), h('span', { class: 'muted' }, `Modifié le ${c.updatedAt || ''}`)),
-      button('✏️', 'mini', () => {
+      button('', 'mini', () => {
         const next = prompt('Nouveau nom du cahier :', titleOf(c));
         if (!next || !next.trim()) return;
         c.title = next.trim().slice(0, 200);
         if (c.id === state.currentId) $('courseTitle').value = c.title;
         persist(); renderLibrary();
-      }, { ariaLabel: 'Renommer' }),
-      button('🗑️', 'mini danger', () => {
+      }, { ariaLabel: `Renommer « ${titleOf(c)} »`, ic: 'crayon' }),
+      button('', 'mini danger', () => {
         if (!confirm(`Supprimer « ${titleOf(c)} » définitivement ?`)) return;
         clearTimeout(saveTimer);
         state.courses = state.courses.filter((x) => x.id !== c.id);
         if (state.currentId === c.id) { stopVoice(); state.currentId = null; fillEditor(); }
         persist(); renderLibrary();
-      }, { ariaLabel: 'Supprimer' })));
+      }, { ariaLabel: `Supprimer « ${titleOf(c)} »`, ic: 'poubelle' })));
   }
   window.Plus?.library();
 }

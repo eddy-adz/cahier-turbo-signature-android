@@ -16,6 +16,7 @@ window.Plus = (() => {
   }
   const dueCards = (c, today = dayNum()) => (c?.cards || []).map((_, i) => i).filter((i) => c.srs?.[i] && c.srs[i].due <= today);
   const dueTotal = () => state.courses.reduce((n, c) => n + dueCards(c).length, 0);
+  const hints = {}; // sous chaque bouton de note : quand la carte reviendra
   const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
   function streak() {
@@ -45,19 +46,51 @@ window.Plus = (() => {
     showTab('reviser');
   }
   function paintToday() {
+    $('welcome').hidden = !!state.courses.length || !!$('courseText').value.trim();
     const n = dueTotal(), s = streak();
     $('today').hidden = !n && !s.n;
     $('todayText').textContent = [
-      s.n ? `🔥 ${plural(s.n, 'jour de suite', 'jours de suite')}` : '',
+      s.n ? plural(s.n, 'jour de suite', 'jours de suite') : '',
       n ? plural(n, 'carte à revoir aujourd\'hui', 'cartes à revoir aujourd\'hui') : 'Rien à revoir aujourd\'hui',
     ].filter(Boolean).join(' · ');
     $('btnToday').hidden = !n;
   }
+  const inDays = (n) => (n <= 1 ? 'demain' : `dans ${n} j`);
   function cards(c) {
     paintToday();
+    const total = c?.cards?.length || 0, i = c?.queue?.[0], t = dayNum();
+    $('jauge').hidden = !total;
+    $('jauge').max = total || 1;
+    $('jauge').value = total - (c?.queue?.length || 0);
+    if (i !== undefined) for (const [level, small] of Object.entries(hints)) small.textContent = inDays(schedule(c.srs?.[i], level, t).due - t);
     const other = c?.queue?.length ? null : state.courses.find((x) => dueCards(x).length);
     $('btnNextDue').hidden = !other;
     if (other) $('btnNextDue').textContent = `Continuer : ${plural(dueCards(other).length, 'carte', 'cartes')} dans « ${titleOf(other)} »`;
+  }
+
+  /* ---------- premier essai : un cahier d'exemple déjà prêt, sans utiliser l'IA ni les limites du jour ---------- */
+  const EXAMPLE = {
+    title: 'Exemple : la photosynthèse',
+    text: 'La photosynthèse est la façon dont les plantes vertes fabriquent leur nourriture. Elle se passe surtout dans les feuilles, dans de petits éléments appelés chloroplastes. Les chloroplastes contiennent un pigment vert, la chlorophylle, qui capte l\'énergie de la lumière.\n\nPour faire la photosynthèse, la plante a besoin d\'eau, de gaz carbonique (dioxyde de carbone) et de lumière. L\'eau est prise dans le sol par les racines. Le gaz carbonique vient de l\'air et entre dans la feuille par de minuscules ouvertures, les stomates.\n\nAvec l\'énergie de la lumière, la plante transforme l\'eau et le gaz carbonique en glucose, un sucre qui lui sert de réserve d\'énergie. Elle rejette aussi de l\'oxygène dans l\'air.',
+    notes: '## Qu\'est-ce que la photosynthèse ?\nC\'est la façon dont les plantes vertes **fabriquent leur nourriture**. Elle se passe surtout dans les **feuilles**.\n- Les **chloroplastes** sont de petits éléments dans les cellules des feuilles.\n- Ils contiennent la **chlorophylle**, un pigment vert qui capte la lumière.\n## Ce qu\'il faut à la plante\n- De l\'**eau**, prise dans le sol par les racines.\n- Du **gaz carbonique**, pris dans l\'air par les **stomates**.\n- De la **lumière**, qui apporte l\'énergie.\n## Ce que la plante produit\n- Du **glucose**, un sucre qui lui sert de réserve d\'énergie.\n- De l\'**oxygène**, rejeté dans l\'air.\n## L\'essentiel à retenir\nEau + gaz carbonique + lumière → glucose + oxygène.',
+    cards: [
+      { q: 'À quoi sert la photosynthèse ?', a: 'À fabriquer la nourriture de la plante.' },
+      { q: 'Où se passe-t-elle surtout ?', a: 'Dans les feuilles, dans les chloroplastes.' },
+      { q: 'Quel pigment vert capte la lumière ?', a: 'La chlorophylle.' },
+      { q: 'De quoi la plante a-t-elle besoin ?', a: 'D\'eau, de gaz carbonique et de lumière.' },
+      { q: 'Par où entre le gaz carbonique ?', a: 'Par les stomates, de petites ouvertures de la feuille.' },
+      { q: 'Que produit la photosynthèse ?', a: 'Du glucose et de l\'oxygène.' },
+    ],
+  };
+  function openExample() {
+    flush();
+    const c = createCourse(EXAMPLE.title, EXAMPLE.text);
+    Object.assign(c, { notes: EXAMPLE.notes, cards: EXAMPLE.cards.map((x) => ({ ...x })), queue: EXAMPLE.cards.map((_, i) => i), srs: {}, source: EXAMPLE.text });
+    state.sub = 'notes';
+    state.flipped = false;
+    fillEditor();
+    persist();
+    showTab('reviser');
   }
 
   /* ---------- sauvegarde des cahiers (jamais le code Premium ni les mots de passe) ---------- */
@@ -161,14 +194,16 @@ window.Plus = (() => {
     if (!reading) return;
     reading = null;
     speechSynthesis.cancel();
-    $('btnListen').textContent = '🔊 Écouter';
+    $('btnListen').textContent = 'Écouter';
+    $('btnListen').dataset.ic = 'ecouter';
   }
   function listenNotes() {
     if (reading) { stopReading(); return; }
     const list = sentences(spoken(current()?.notes));
     if (!list.length) return;
     const run = reading = { id: state.currentId };
-    $('btnListen').textContent = '⏹️ Arrêter';
+    $('btnListen').textContent = 'Arrêter';
+    $('btnListen').dataset.ic = 'stop';
     const next = () => {
       if (reading !== run) return;
       if (!list.length) { stopReading(); return; }
@@ -192,6 +227,7 @@ window.Plus = (() => {
   }
   function notes(c) {
     $('notesTools').hidden = !c?.notes;
+    $('btnRegen').hidden = !c?.notes;
     if (reading && reading.id !== state.currentId) stopReading();
   }
 
@@ -203,17 +239,17 @@ window.Plus = (() => {
   }
   function scores(c, kind, body) {
     const list = (Array.isArray(c?.scores) ? c.scores : []).filter((s) => s.kind === kind).slice(-6);
-    if (list.length > 1) body.prepend(h('p', { class: 'muted' }, `📈 Tes dernières notes : ${list.map((s) => `${s.score}/${s.max}`).join(' → ')}`));
+    if (list.length > 1) body.prepend(h('p', { class: 'muted' }, `Tes dernières notes : ${list.map((s) => `${s.score}/${s.max}`).join(' → ')}`));
   }
 
   /* ---------- thème ---------- */
-  const THEMES = { auto: '🌗 Thème : auto', light: '☀️ Thème : clair', dark: '🌙 Thème : sombre' };
+  const THEMES = { auto: ['Thème : auto', 'auto'], light: ['Thème : clair', 'clair'], dark: ['Thème : sombre', 'sombre'] };
   const theme = () => { const t = store.get('ct_theme', 'auto'); return Object.hasOwn(THEMES, t) ? t : 'auto'; };
   const night = matchMedia('(prefers-color-scheme: dark)');
   function paintTheme() {
     const t = theme();
     document.documentElement.dataset.theme = t === 'auto' ? (night.matches ? 'dark' : 'light') : t;
-    $('btnTheme').textContent = THEMES[t];
+    [$('btnTheme').textContent, $('btnTheme').dataset.ic] = THEMES[t];
   }
 
   /* ---------- bouton retour d'Android : ferme la fenêtre ou revient au cours, au lieu de quitter l'appli ---------- */
@@ -290,16 +326,19 @@ window.Plus = (() => {
 
   /* ---------- démarrage ---------- */
   function build() {
-    $('tab-cours').prepend(h('div', { id: 'today', class: 'today', hidden: true }, h('span', { id: 'todayText' }), button('Réviser', 'btn primary', reviewDue, { id: 'btnToday' })));
+    $('tab-cours').prepend(h('div', { id: 'today', class: 'today', hidden: true }, h('span', { id: 'todayText', ic: 'flamme' }), button('Réviser', 'btn primary', reviewDue, { id: 'btnToday' })));
+    $('today').after(h('div', { id: 'welcome', class: 'welcome', hidden: true }, h('h2', {}, 'Première visite ?'), h('p', {}, 'Regarde une fiche et des cartes déjà prêtes, ou ajoute ton propre cours ci-dessous.'), button('Essayer avec un exemple', 'btn primary', openExample, { ic: 'exemple' })));
+    $('card').before(h('progress', { id: 'jauge', class: 'jauge', ariaLabel: 'Cartes maîtrisées', hidden: true }));
+    for (const b of document.querySelectorAll('[data-rate]')) b.append(hints[b.dataset.rate] = h('small'));
     $('btnRestart').after(button('', 'btn primary', reviewDue, { id: 'btnNextDue', hidden: true }));
-    const tools = h('div', { id: 'notesTools', class: 'row tools', hidden: true });
-    if ('speechSynthesis' in window) tools.append(button('🔊 Écouter', 'mini', listenNotes, { id: 'btnListen' }));
-    tools.append(button('📤 Partager', 'mini', shareNotes), button('🖨️ Imprimer / PDF', 'mini', () => window.print()));
+    const tools = h('div', { id: 'notesTools', class: 'tools', hidden: true });
+    if ('speechSynthesis' in window) tools.append(button('Écouter', 'mini', listenNotes, { id: 'btnListen', ic: 'ecouter' }));
+    tools.append(button('Partager', 'mini', shareNotes, { ic: 'partager' }), button('Imprimer', 'mini', () => window.print(), { ic: 'imprimer' }));
     $('notesOutput').before(tools);
     $('library').before(h('input', { id: 'libSearch', type: 'search', placeholder: 'Chercher dans mes cahiers', ariaLabel: 'Chercher dans mes cahiers', hidden: true, oninput: library }));
     const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restoreBackup });
     $('library').after(h('p', { id: 'libNone', class: 'muted', hidden: true }, 'Aucun cahier trouvé.'), h('div', { class: 'box stack' },
-      h('strong', {}, '💾 Sauvegarde'),
+      h('strong', { ic: 'enregistrer' }, ' Sauvegarde'),
       h('p', { class: 'muted' }, 'Tes cahiers sont seulement sur ce téléphone. Télécharge une copie pour ne rien perdre ou pour changer d\'appareil. Les quiz et examens en cours n\'y sont pas.'),
       h('div', { class: 'row' }, button('Télécharger une copie', 'mini', saveBackup), button('Restaurer une copie', 'mini', () => pick.click()), pick)));
     document.querySelector('footer .row').prepend(button('', 'link', () => {
@@ -307,7 +346,7 @@ window.Plus = (() => {
       store.set('ct_theme', all[(all.indexOf(theme()) + 1) % all.length]);
       paintTheme();
     }, { id: 'btnTheme' }));
-    document.querySelector('.top').after(h('p', { id: 'offline', class: 'warn', role: 'status', hidden: true }, '📴 Hors ligne : tes cahiers, notes et cartes restent disponibles.'));
+    document.querySelector('.top').after(h('p', { id: 'offline', class: 'warn', role: 'status', ic: 'horsligne', hidden: true }, ' Hors ligne : tes cahiers, notes et cartes restent disponibles.'));
   }
   function init() {
     build();

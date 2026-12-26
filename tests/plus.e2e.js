@@ -2,7 +2,7 @@
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const PUB = path.join(__dirname, '..', 'public');
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png' };
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 const shots = process.env.SHOTS;
 let ocr = 0;
 const srv = http.createServer((q, s) => {
@@ -123,6 +123,19 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const c2 = await browser.newContext({ serviceWorkers: 'block' }), p = await c2.newPage(); p.on('pageerror', (e) => errors.push('prop ' + e.message));
     await p.goto(base + '/prop.html'); await p.waitForSelector('#ownerModal:visible'); assert.ok(await p.locator('#btnTheme').count());
     await p.route('**/plus.js', (r) => r.abort()); await p.goto(base + '/app.html'); await p.click('[data-tab=biblio]'); assert.ok(await p.isVisible('#tab-biblio'));
+  });
+  await step('premier essai : exemple prêt sans appeler l\'IA', async () => {
+    const c3 = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c3.newPage(); let calls = 0;
+    p.on('pageerror', (e) => errors.push('exemple ' + e.message)); p.on('request', (r) => { if (/ct\/(notes|ocr)/.test(r.url())) calls++; });
+    await p.goto(base + '/app.html'); await p.click('[data-tab=reviser]'); await p.click('text=Ajouter un cours'); assert.ok(await p.isVisible('#courseText'));
+    await p.click('text=Essayer avec un exemple'); assert.match(await p.textContent('#notesOutput'), /chlorophylle/);
+    await p.click('[data-sub=cards]'); assert.match(await p.textContent('[data-rate=easy]'), /demain/); await p.click('[data-rate=easy]');
+    assert.equal(await p.evaluate(() => $('jauge').value), 1); await p.click('[data-tab=cours]'); assert.ok(!(await p.isVisible('#welcome'))); assert.equal(calls, 0);
+  });
+  await step('clavier : importer un fichier est accessible', async () => { await page.focus('#fileInput'); assert.equal(await page.evaluate(() => document.activeElement.id), 'fileInput'); });
+  await step('police du titre chargée, aucun texte de bouton coupé', async () => {
+    const r = await page.evaluate(async () => { await document.fonts.ready; return { font: document.fonts.check('800 20px Titre'), cut: [...document.querySelectorAll('button')].filter((b) => b.checkVisibility() && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)).map((b) => b.textContent) }; });
+    assert.deepEqual(r, { font: true, cut: [] });
   });
   await step('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
   await browser.close(); srv.close();
