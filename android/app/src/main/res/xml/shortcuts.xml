@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="cartes" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcutCards">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.lovable.cahier_turbo.twa" android:targetClass="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity" android:data="@string/cardsUrl" />
+    </shortcut>
+    <shortcut android:shortcutId="nouveau" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcutNew">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.lovable.cahier_turbo.twa" android:targetClass="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity" android:data="@string/newUrl" />
+    </shortcut>
+</shortcuts>

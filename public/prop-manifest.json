@@ -1,0 +1,19 @@
+{
+  "id": "/prop.html",
+  "name": "Cahier Turbo — Propriétaire",
+  "short_name": "Turbo Proprio",
+  "description": "Version propriétaire de Cahier Turbo : tout débloqué, espace propriétaire.",
+  "start_url": "/prop.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fdfbf7",
+  "theme_color": "#1d4ed8",
+  "lang": "fr",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

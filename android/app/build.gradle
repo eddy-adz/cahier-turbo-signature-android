@@ -1,0 +1,55 @@
+plugins { id 'com.android.application' }
+
+def site = 'https://cahier-turbo.lovable.app'
+
+android {
+    namespace 'app.lovable.cahier_turbo.twa'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.lovable.cahier_turbo.twa'
+        minSdk 24
+        targetSdk 36
+        versionCode 2 // à augmenter à chaque envoi sur le Play Store
+        versionName '2.0.0'
+    }
+    // play : fichier .aab du Play Store (aucun autre moyen de paiement affiché). direct : .apk envoyé par WhatsApp, etc.
+    flavorDimensions = ['canal']
+    productFlavors {
+        ['play', 'direct'].each { canal -> create(canal) {
+            dimension 'canal'
+            def q = "src=${canal}"
+            resValue 'string', 'canal', canal
+            resValue 'string', 'launchUrl', "${site}/app.html?${q}"
+            resValue 'string', 'cardsUrl', "${site}/app.html?go=cartes&${q}"
+            resValue 'string', 'newUrl', "${site}/app.html?go=nouveau&${q}"
+            resValue 'string', 'shareTarget', groovy.json.JsonOutput.toJson([
+                action: "${site}/share-target?${q}".toString(), method: 'POST', enctype: 'multipart/form-data',
+                params: [title: 'title', text: 'text', url: 'url', files: [[name: 'files', accept: ['image/*', 'application/pdf', 'text/plain',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']]]],
+            ]).replace('"', '\\"')
+        } }
+    }
+    // La clé et son mot de passe ne sont jamais écrits dans le projet : on les donne au moment de construire.
+    signingConfigs {
+        release {
+            if (System.getenv('CT_KEYSTORE')) {
+                storeFile file(System.getenv('CT_KEYSTORE'))
+                storePassword System.getenv('CT_KEY_PASSWORD')
+                keyAlias 'my-key-alias'
+                keyPassword System.getenv('CT_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (System.getenv('CT_KEYSTORE')) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

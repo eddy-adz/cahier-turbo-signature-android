@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">Cahier Turbo</string>
+    <string name="hostName" translatable="false">cahier-turbo.lovable.app</string>
+    <string name="providerAuthority" translatable="false">app.lovable.cahier_turbo.twa.fileprovider</string>
+    <string name="assetStatements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://cahier-turbo.lovable.app\" } }]</string>
+    <string name="shortcutCards">Cartes à revoir</string>
+    <string name="shortcutNew">Nouveau cours</string>
+    <!-- Textes de la bibliothèque Android, en français. -->
+    <string name="no_provider_toast">Installe Chrome (version 72 ou plus récente) pour ouvrir Cahier Turbo.</string>
+    <string name="update_chrome_toast">Mets Chrome à jour pour ouvrir Cahier Turbo.</string>
+    <string name="manage_space_not_supported_toast">Les données de cette appli sont gardées dans %1$s.</string>
+    <string name="manage_space_no_data_toast">Cette appli ne garde aucune donnée de navigation.</string>
+</resources>

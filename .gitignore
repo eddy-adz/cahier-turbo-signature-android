@@ -1,0 +1,13 @@
+# Clés et mots de passe : jamais dans ce dépôt public
+*.keystore
+*.jks
+*key-info*
+.env*
+# Fichiers construits ou installés
+build/
+.gradle/
+local.properties
+node_modules/
+*.apk
+*.aab
+*.zip
