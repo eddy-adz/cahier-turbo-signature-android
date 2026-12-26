@@ -60,10 +60,10 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
   });
   await step('le lendemain : rappel des cartes et série de jours', async () => {
     await page.clock.setFixedTime(new Date('2026-12-27T10:00:00')); await page.reload();
-    const t = await page.textContent('#todayText'); assert.match(t, /1 jour de suite · 3 cartes à revoir/); await shot('accueil');
+    const t = await page.textContent('#todayText'); assert.match(t, /1 jour de suite, 3 cartes à revoir/); await shot('accueil');
     await page.click('#btnToday'); assert.ok(await page.isVisible('#view-cards')); await shot('cartes');
     await page.click('[data-rate=easy]'); assert.equal(await page.evaluate(() => state.courses[0].queue.length), 2);
-    assert.match(await page.textContent('#todayText'), /2 jours de suite · 2 cartes/);
+    assert.match(await page.textContent('#todayText'), /2 jours de suite, 2 cartes/);
   });
   await step('sauvegarde sans secret, restauration, pas de doublon', async () => {
     await page.evaluate(() => { store.set('ct_code', 'CT-SECRET'); });
@@ -92,7 +92,7 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
   await step('historique des notes de quiz', async () => {
     await page.evaluate(() => { state.currentId = state.courses[0].id; state.courses[0].text += ' mot'.repeat(80); store.set('ct_premium', { until: Date.now() + 9e8 }); fillEditor(); });
     await page.click('[data-tab=reviser]'); await page.click('[data-sub=quiz]');
-    for (let i = 0; i < 2; i++) { await page.click('text=Générer un quiz'); await page.click('.opt >> nth=0'); await page.click('text=Corriger mon quiz'); await page.waitForSelector('.score'); if (!i) await page.click('text=Nouveau quiz'); }
+    for (let i = 0; i < 2; i++) { await page.click('text=Commencer un quiz'); await page.click('.opt >> nth=0'); await page.click('text=Corriger mon quiz'); await page.waitForSelector('.score'); if (!i) await page.click('text=Nouveau quiz'); }
     assert.match(await page.textContent('#quizBody'), /1\/1 → 1\/1/);
   });
   await step('partage depuis une autre appli (texte puis photo)', async () => {
@@ -128,7 +128,7 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const c3 = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c3.newPage(); let calls = 0;
     p.on('pageerror', (e) => errors.push('exemple ' + e.message)); p.on('request', (r) => { if (/ct\/(notes|ocr)/.test(r.url())) calls++; });
     await p.goto(base + '/app.html'); await p.click('[data-tab=reviser]'); await p.click('text=Ajouter un cours'); assert.ok(await p.isVisible('#courseText'));
-    await p.click('text=Essayer avec un exemple'); assert.match(await p.textContent('#notesOutput'), /chlorophylle/);
+    await p.click('text=Voir un exemple'); assert.match(await p.textContent('#notesOutput'), /chlorophylle/);
     await p.click('[data-sub=cards]'); assert.match(await p.textContent('[data-rate=easy]'), /demain/); await p.click('[data-rate=easy]');
     assert.equal(await p.evaluate(() => $('jauge').value), 1); await p.click('[data-tab=cours]'); assert.ok(!(await p.isVisible('#welcome'))); assert.equal(calls, 0);
   });

@@ -1,5 +1,5 @@
 // Réseau d'abord (les mises à jour arrivent tout de suite), copie locale si hors ligne.
-const CACHE = 'cahier-turbo-v4';
+const CACHE = 'cahier-turbo-v5';
 const CORE = ['/app.html', '/app.js', '/plus.js', '/app.css', '/manifest.json', '/privacy.html', '/fonts/titre.woff2', '/icon-192.png', '/icon-512.png'];
 const SHARE = 'ct-share';
 const clean = async (res) => new Response(await res.blob(), { status: 200, headers: res.headers });

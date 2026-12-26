@@ -1,10 +1,14 @@
 # Design de Cahier Turbo
 
-L'idée : un vrai cahier. Papier quadrillé, marge rouge, surligneur jaune, encre bleue.
+L'idée : un vrai cahier. Le jour, une page blanche réglée. La nuit, le tableau noir de la classe.
 
-- **Couleurs** : tout est en haut de `public/app.css`, en trois niveaux (couleurs de base, rôles, composants). Dans les règles, utiliser un rôle (`var(--surface)`, `var(--action)`...), pas une couleur en dur. Le thème sombre ne change que les rôles.
-- **Titres** : Bricolage Grotesque 800 (17 Ko, hébergée sur le site). Le reste utilise la police du téléphone, pour rester léger.
-- **Icônes** : `data-ic="nom"` sur l'élément. Le dessin (Lucide) est dans `app.css`. Un bouton sans texte a toujours un `ariaLabel`.
-- **Boutons** : 44 px de haut minimum. Une seule action principale (`.primary`) par bloc.
-- **Navigation** : en bas sur téléphone, en haut à partir de 700 px.
-- **Animations** : 0,15 à 0,24 s, coupées si le téléphone demande moins de mouvement.
+- **Pas de boîtes.** Le contenu est posé sur la page. Un trait fin sépare deux parties. Les lignes de cahier servent là où on écrit : la fiche et les champs de texte.
+- **Rouge = le stylo du prof.** Notes, corrections, temps qui reste, erreurs. Jamais pour décorer.
+- **Surligneur = où on est, et ce qu'il faut retenir.** Onglet actif, mots importants de la fiche.
+- **Un seul bouton plein par écran.** Les autres sont au trait.
+- **Icônes** : seulement pour repérer un geste (photo, écouter, supprimer...) et dans le menu du bas. `data-ic="nom"`, dessins Lucide dans `app.css`. Pas d'emoji.
+- **Coins** : 4 px partout. Pas d'ombre, sauf la pile de cartes.
+- **Titres** : Bricolage Grotesque 800, hébergée sur le site. Le reste utilise la police du téléphone.
+- **Couleurs** : en haut de `public/app.css`, par rôle. Le thème sombre ne change que les rôles.
+- **Mots** : phrases courtes, on dit ce que fait le bouton (« Faire ma fiche »). Pas de « révolutionnaire », « intelligent », ni de point d'exclamation.
+- **Accès** : boutons de 44 px minimum, contraste 4,5:1, animations coupées si le téléphone le demande.
