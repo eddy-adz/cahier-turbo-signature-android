@@ -93,7 +93,7 @@ button:disabled,.busy{opacity:.6;cursor:default}
 @keyframes tourne{to{transform:rotate(1turn)}}
 
 /* structure */
-.shell{max-width:720px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:0 12px calc(var(--barre) + var(--bas) + 72px) 28px}
+.shell{overflow-x:clip;max-width:720px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:0 12px calc(var(--barre) + var(--bas) + 72px) 28px}
 .shell::before{content:"";position:fixed;top:0;bottom:0;left:16px;width:2px;background:var(--marge);pointer-events:none}
 .top{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:var(--e2);min-height:var(--entete);padding:var(--e3) 0;background:var(--page);border-bottom:1px solid var(--info-bord)}
 .brand,h2,h3,.score strong{font-family:"Titre",system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;line-height:1.2}
