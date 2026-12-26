@@ -184,6 +184,7 @@ function paintPremium() {
   const soon = !OWNER_SITE && on && daysLeft() <= 3;
   badge.textContent = OWNER_SITE ? (on ? 'Propriétaire' : 'Se connecter')
     : on ? `Premium (${daysLeft()} j)` : 'Passer Premium';
+  badge.dataset.ic = on ? (soon ? 'sablier' : 'couronne') : OWNER_SITE ? 'cadenas' : 'etoile';
   badge.className = on ? (soon ? 'chip orange' : 'chip green') : 'chip gold';
   document.querySelectorAll('.lock').forEach((x) => { x.hidden = on; });
   $('cardUpsell').hidden = on || !deckDone(current());
@@ -408,7 +409,7 @@ async function onFile(ev) {
     else if (!r.text.trim()) toast('Aucun texte trouvé dans ce fichier. Essaie avec des photos.', true);
     else {
       const id = target(file.name.replace(/\.[^.]+$/, '').slice(0, 200));
-      if (appendText(id, r.text)) { const note = (r.note || '') + longNote(id); toast('Fichier importé.' + note, !!note); }
+      if (appendText(id, r.text)) { const note = (r.note || '') + longNote(id); toast('Fichier importé !' + note, !!note); }
     }
   } catch (e) {
     toast(e instanceof ApiError ? explain(e) : e?.name === 'PasswordException' ? 'Ce PDF est protégé par un mot de passe.' : 'Impossible de lire ce fichier. Il est peut-être abîmé.', true);
@@ -470,7 +471,7 @@ function stopVoice() {
 }
 function voiceEnded() {
   voice.on = false;
-  $('btnVoice').textContent = 'Dicter';
+  $('btnVoice').textContent = 'Dicter le cours à l\'oral';
   $('btnVoice').dataset.ic = 'micro';
 }
 function listen() {
@@ -505,7 +506,7 @@ function toggleVoice() {
   voice.id = target('');
   voice.on = true;
   voice.quick = 0;
-  $('btnVoice').textContent = 'Arrêter';
+  $('btnVoice').textContent = 'Arrêter la dictée';
   $('btnVoice').dataset.ic = 'stop';
   toast('Parle maintenant, ton cours s\'écrit.');
   listen();
@@ -596,8 +597,8 @@ async function generate() {
   const prog = loadProgress(hashText(title + '\n' + parts.join('\n')), n);
   const kept = () => Object.keys(prog.done).length;
   const say = () => toast(n > 1
-    ? `L'IA lit ton cours partie par partie : ${kept()} sur ${n} prêtes. Garde l'écran ouvert, ça continue même si la connexion coupe.`
-    : 'L\'IA lit tout ton cours et prépare tes révisions... (1 à 2 minutes pour un long document)', false, true);
+    ? `⏳ L'IA lit ton cours partie par partie : ${kept()} sur ${n} prêtes. Garde l'écran ouvert, ça continue même si la connexion coupe.`
+    : '⏳ L\'IA lit tout ton cours et prépare tes révisions... (1 à 2 minutes pour un long document)', false, true);
   say();
   keepAwake();
   try {
@@ -626,7 +627,7 @@ async function generate() {
     if (state.currentId === id) { state.sub = 'notes'; state.flipped = false; showTab('reviser'); }
   } catch (e) {
     const k = kept();
-    toast(explain(e) + (n > 1 && k ? ` ${k} partie${k > 1 ? 's' : ''} sur ${n} déjà prête${k > 1 ? 's' : ''} et gardée${k > 1 ? 's' : ''} : appuie encore sur « Faire ma fiche » pour continuer.` : ''), true);
+    toast(explain(e) + (n > 1 && k ? ` ${k} partie${k > 1 ? 's' : ''} sur ${n} déjà prête${k > 1 ? 's' : ''} et gardée${k > 1 ? 's' : ''} : appuie encore sur « Générer » pour continuer.` : ''), true);
   } finally {
     state.busy.delete('notes');
     letSleep();
@@ -641,11 +642,11 @@ function renderNotes() {
   if (!c?.notes) {
     const ready = !!c?.text?.trim();
     box.append(h('div', { class: 'empty' },
-      h('p', {}, ready ? 'Ton cours est prêt. Il reste à en faire une fiche et des cartes.' : 'Ajoute d\'abord un cours : une photo, un fichier ou du texte.'),
-      ready ? button('Faire ma fiche', 'btn primary', generate) : button('Ajouter un cours', 'btn primary', () => showTab('cours'))));
+      h('p', {}, ready ? 'Ton cours est prêt. L\'IA peut en faire une fiche et des cartes mémoire.' : 'Ajoute d\'abord un cours : une photo, un fichier ou du texte.'),
+      ready ? button('Générer mes révisions', 'btn primary', generate, { ic: 'eclair' }) : button('Ajouter un cours', 'btn primary', () => showTab('cours'), { ic: 'plus' })));
     return;
   }
-  if (c.source !== undefined && c.source !== c.text) box.append(h('p', { class: 'warn' }, 'Ton cours a changé. Appuie sur « Refaire » pour mettre les notes à jour.'));
+  if (c.source !== undefined && c.source !== c.text) box.append(h('p', { class: 'warn' }, 'Ton cours a changé. Appuie sur « Actualiser » pour mettre les notes à jour.'));
   let list = null;
   for (const raw of String(c.notes).split('\n')) {
     const line = raw.trim();
@@ -663,11 +664,11 @@ function renderCards() {
   if (c && !Array.isArray(c.queue)) c.queue = cards.map((_, i) => i);
   const card = cards[c?.queue?.[0]];
   const done = deckDone(c);
-  $('cardProgress').textContent = cards.length ? `${cards.length - c.queue.length} / ${cards.length} sues` : '';
+  $('cardProgress').textContent = cards.length ? `${cards.length - c.queue.length} / ${cards.length} maîtrisées` : '';
   $('cardProgress').hidden = !cards.length;
   $('card').className = 'flash' + (state.flipped && card ? ' back' : '');
-  $('cardSide').textContent = !card ? '' : state.flipped ? 'Réponse' : 'Question. Touche pour voir la réponse';
-  $('cardText').textContent = card ? (state.flipped ? card.a : card.q) : done ? 'Tu sais toutes les cartes.' : 'Fais d\'abord ta fiche : les cartes viennent avec.';
+  $('cardSide').textContent = !card ? '' : state.flipped ? 'Réponse' : 'Question (touche pour retourner)';
+  $('cardText').textContent = card ? (state.flipped ? card.a : card.q) : done ? 'Bravo ! Toutes les cartes sont maîtrisées 🎉' : 'Génère d\'abord tes révisions.';
   $('rateRow').hidden = !card;
   $('btnRestart').hidden = !done;
   $('cardUpsell').hidden = isPremium() || !done;
@@ -700,10 +701,10 @@ function questionList(c, kind, locked) {
           h('input', { type: 'radio', name: `${kind}_${i}`, checked: answer === n, disabled: locked, onchange: () => { t.draft[i] = n; persist(); } }),
           h('span', {}, option)));
       });
-      if (d) box.append(h('p', { class: 'explain' }, `${d.points ? 'Juste' : answer === null || answer === undefined ? 'Pas de réponse' : 'Faux'} (${d.points}/${d.max}). ${d.why}`));
+      if (d) box.append(h('p', { class: 'explain' }, `${d.points ? '✅ Bonne réponse' : answer === null || answer === undefined ? '❌ Sans réponse' : '❌ Mauvaise réponse'} (${d.points}/${d.max}). ${d.why}`));
     } else {
       box.append(h('textarea', { rows: 5, maxLength: 4000, placeholder: 'Rédige ta réponse ici...', value: answer || '', disabled: locked, oninput: (e) => { t.draft[i] = e.target.value; saveLater(); } }));
-      if (d) box.append(h('p', { class: 'explain' }, `${d.points}/${d.max} — ${d.comment}\n\nCorrigé : ${d.model}`));
+      if (d) box.append(h('p', { class: 'explain' }, `📝 ${d.points}/${d.max} — ${d.comment}\n\nCorrigé : ${d.model}`));
     }
     return box;
   });
@@ -727,7 +728,7 @@ async function startTest(kind) {
     if (!now) return;
     now[kind] = { id: r.id, questions: r.questions, draft: [], result: null, endsAt: r.secondsLeft === null ? null : Date.now() + r.secondsLeft * 1000 };
     persist();
-    toast(kind === 'exam' ? 'Examen prêt. Le temps tourne.' : 'Quiz prêt.');
+    toast(kind === 'exam' ? 'Examen prêt. Le temps tourne !' : 'Quiz prêt !');
   } catch (e) {
     toast(explain(e), true);
   } finally {
@@ -783,8 +784,8 @@ function renderTest(kind) {
   if (!t) {
     const busy = state.busy.has(kind + ':' + c?.id);
     body.append(
-      h('p', {}, exam ? '10 questions à choix multiples et 2 questions rédigées, en 30 minutes. Noté sur 20.' : '8 questions tirées de ton cours, avec la correction.'),
-      button(busy ? 'L\'IA prépare les questions...' : exam ? 'Commencer l\'examen' : 'Commencer un quiz', 'btn primary', () => startTest(kind), { disabled: busy, ariaBusy: String(busy) }));
+      h('p', {}, exam ? '10 questions à choix multiples et 2 questions rédigées, en 30 minutes. Corrigé par le serveur et noté sur 20.' : '8 questions créées par l\'IA à partir de ton cours, avec explications.'),
+      button(busy ? 'L\'IA prépare les questions...' : exam ? 'Démarrer l\'examen blanc' : 'Générer un quiz', 'btn primary', () => startTest(kind), { disabled: busy, ariaBusy: String(busy) }));
     window.Plus?.scores(c, kind, body);
     return;
   }
@@ -792,15 +793,15 @@ function renderTest(kind) {
   if (t.result) {
     const r = t.result;
     body.append(h('div', { class: 'score' },
-      h('strong', {}, h('span', { class: 'sr' }, 'Note : '), `${r.score} / ${r.max}`),
-      h('p', {}, r.late ? 'Copie rendue hors délai : cette note ne compte pas.' : r.score >= r.max * 0.8 ? 'Très bien.' : r.score >= r.max * 0.5 ? 'Assez bien. Relis les corrections.' : 'À revoir. Reprends tes cartes, puis recommence.')));
+      h('strong', {}, exam ? `Note : ${r.score} / ${r.max}` : `Résultat : ${r.score} / ${r.max}`),
+      h('p', {}, r.late ? '⚠️ Copie rendue hors délai : cette note ne compte pas.' : r.score >= r.max * 0.8 ? 'Excellent travail !' : r.score >= r.max * 0.5 ? 'Bon début. Relis les corrections ci-dessous.' : 'Notions fragiles : révise tes cartes puis recommence.')));
     body.append(...questionList(c, kind, true), button(exam ? 'Nouvel examen' : 'Nouveau quiz', 'btn dark', () => discard(kind)));
     window.Plus?.scores(c, kind, body);
     return;
   }
   const timeUp = exam && t.endsAt <= Date.now();
   const locked = busy || !!t.done || timeUp;
-  if (busy) body.append(h('p', { class: 'warn' }, 'Correction en cours...'));
+  if (busy) body.append(h('p', { class: 'warn' }, '⏳ Correction en cours...'));
   else if (t.error) body.append(h('p', { class: 'warn' }, `La correction n'a pas abouti : ${t.error} Tes réponses sont gardées.`));
   else if (timeUp) body.append(h('p', { class: 'warn' }, 'Temps écoulé.'));
   body.append(...questionList(c, kind, locked));
@@ -848,10 +849,10 @@ async function syncExams() {
 /* ---------- tuteur ---------- */
 function renderChat() {
   const c = current(), box = $('chat');
-  box.replaceChildren(h('div', { class: 'bubble' }, 'Quelle partie du cours n\'est pas claire ? Je suis une IA : vérifie dans ton cahier si un point te semble faux.'));
+  box.replaceChildren(h('div', { class: 'bubble' }, 'Bonjour ! Pose-moi une question sur ton cours, je t\'explique simplement.'));
   for (const m of c?.chat || []) box.append(h('div', { class: m.role === 'user' ? 'bubble me' : 'bubble' }, m.text));
   const waiting = c && state.busy.has('chat:' + c.id);
-  if (waiting) box.append(h('div', { class: 'bubble' }, 'Je réfléchis...'));
+  if (waiting) box.append(h('div', { class: 'bubble' }, '⏳ Je réfléchis...'));
   $('chatSend').disabled = !!waiting;
   box.scrollTop = box.scrollHeight;
 }
@@ -908,13 +909,13 @@ function newCourse() {
   state.flipped = false;
   fillEditor();
   persist();
-  toast('Nouveau cours.');
+  toast('Nouvelle page blanche prête.');
 }
 function renderLibrary() {
   const box = $('library');
   box.replaceChildren();
   if (!state.courses.length) {
-    box.append(h('div', { class: 'empty' }, h('p', {}, 'Aucun cahier pour le moment. Ils apparaîtront ici dès que tu ajoutes un cours.'), button('Ajouter un cours', 'btn primary', () => showTab('cours'))));
+    box.append(h('div', { class: 'empty' }, h('p', {}, 'Aucun cahier pour le moment. Ils apparaîtront ici dès que tu ajoutes un cours.'), button('Ajouter un cours', 'btn primary', () => showTab('cours'), { ic: 'plus' })));
     window.Plus?.library();
     return;
   }
@@ -968,7 +969,7 @@ async function loginOwner(ev) {
     $('ownerPass').value = '';
     $('ownerLogin').hidden = true;
     $('ownerDash').hidden = false;
-    $('aiStatus').textContent = r.ai ? '' : 'Ajoute le secret GEMINI_API_KEY dans Lovable.';
+    $('aiStatus').textContent = r.ai ? '' : '⚠️ Ajoute le secret GEMINI_API_KEY dans Lovable.';
     await loadLicenses();
   } catch (e) {
     adminPass = '';
@@ -990,9 +991,9 @@ async function testAi() {
     const r = await adminApi('test');
     const labels = { gemini: 'Gemini', gemini2: 'Gemini 2', mistral: 'Mistral', nvidia: 'NVIDIA', groq: 'Groq', openrouter: 'OpenRouter', cloudflare: 'Cloudflare' };
     $('aiStatus').textContent = r.providers?.length > 1
-      ? r.providers.map((p) => (p.ok ? 'OK ' : 'Échec ') + (labels[p.name] || p.name) + (p.ok ? '' : ' (' + failWhy(p) + ')')).join(' · ')
-      : r.ok ? `L'IA répond (${r.model}${r.own ? ', clé propriétaire' : ''})` : `Échec ${ERRORS[r.error] || r.error} ${r.status || ''} ${r.detail || ''}`;
-  } catch (e) { $('aiStatus').textContent = 'Échec ' + explain(e); }
+      ? r.providers.map((p) => (p.ok ? '✅ ' : '❌ ') + (labels[p.name] || p.name) + (p.ok ? '' : ' (' + failWhy(p) + ')')).join(' · ')
+      : r.ok ? `✅ L'IA répond (${r.model}${r.own ? ', clé propriétaire' : ''})` : `❌ ${ERRORS[r.error] || r.error} ${r.status || ''} ${r.detail || ''}`;
+  } catch (e) { $('aiStatus').textContent = '❌ ' + explain(e); }
   finally { $('btnTestAi').disabled = false; }
 }
 // Ouvre l'espace propriétaire ; déjà connecté sur la page propriétaire : directement le tableau de bord.
@@ -1087,7 +1088,7 @@ function init() {
   $('btnSave').addEventListener('click', () => {
     const c = flush();
     if (!c) toast('Écris ou importe d\'abord ton cours.', true);
-    else if (persist()) toast('Cahier enregistré sur ce téléphone.');
+    else if (persist()) toast('Cahier enregistré sur ton téléphone !');
   });
   $('btnGenerate').addEventListener('click', generate);
   $('btnRegen').addEventListener('click', generate);
