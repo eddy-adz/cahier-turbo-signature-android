@@ -1,10 +1,12 @@
 # Design de Cahier Turbo
 
-L'idée : un vrai cahier. Papier quadrillé, marge rouge, surligneur jaune, encre bleue.
+La page de bienvenue et l'appli partagent le même style : les couleurs peintes des tap-taps, en grands aplats.
 
-- **Couleurs** : tout est en haut de `public/app.css`, en trois niveaux (couleurs de base, rôles, composants). Dans les règles, utiliser un rôle (`var(--surface)`, `var(--action)`...), pas une couleur en dur. Le thème sombre ne change que les rôles.
-- **Titres** : Bricolage Grotesque 800 (17 Ko, hébergée sur le site). Le reste utilise la police du téléphone, pour rester léger.
-- **Icônes** : `data-ic="nom"` sur l'élément. Le dessin (Lucide) est dans `app.css`. Un bouton sans texte a toujours un `ariaLabel`.
-- **Boutons** : 44 px de haut minimum. Une seule action principale (`.primary`) par bloc.
-- **Navigation** : en bas sur téléphone, en haut à partir de 700 px.
-- **Animations** : 0,15 à 0,24 s, coupées si le téléphone demande moins de mouvement.
+- **Un onglet, une couleur** : Mon cours = mangue, Réviser = lagon, Cahiers = hibiscus. Ce qu'on lit ou écrit est sur une feuille claire. Aubergine = texte, menu et bouton principal.
+- **Le déclencheur** : le bouton rond « Photo » est la vedette. Rien d'autre n'a cette forme.
+- **Lettres qui s'étirent** : police Anybody (axe de largeur), pour les titres, les cartes et la note du quiz. Texte courant : Atkinson Hyperlegible. Page de cahier : Playwrite France.
+- **Mouvement** : il répond à un geste (retourner une carte, la ranger, ouvrir un onglet). Coupé si le téléphone demande moins de mouvement.
+- **Icônes** : seulement dans le menu et pour les outils. `data-ic="nom"`, dessins Lucide dans `app.css`. Pas d'emoji.
+- **Couleurs** : en haut de `public/app.css`, par rôle. Le thème sombre ne change que les rôles.
+- **Mots** : phrases courtes, on dit ce que fait le bouton. Pas de faux chiffres ni de faux avis.
+- **Accès** : boutons de 44 px minimum, contraste 4,5:1.

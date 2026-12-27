@@ -24,7 +24,20 @@ window.Plus = (() => {
     if (!s || !Number.isInteger(s.last) || !Number.isInteger(s.n) || t - s.last > 1) return { n: 0, today: 0 };
     return { n: s.n, today: s.last === t ? s.today || 0 : 0 };
   }
+  /* La carte notée quitte la pile : à droite si elle est sue, à gauche sinon. */
+  function leave(level) {
+    const card = $('card'), pile = card.closest('.pile');
+    if (!pile || !card.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ghost = card.cloneNode(true), side = level === 'easy' ? 1 : -1;
+    ghost.classList.add('part');
+    ghost.inert = true;
+    for (const n of [ghost, ...ghost.querySelectorAll('[id]')]) n.removeAttribute('id');
+    pile.append(ghost);
+    const done = () => ghost.remove();
+    ghost.animate([{}, { transform: `translate(${side * 125}%, -4%) rotate(${side * 16}deg)` }], { duration: 320, easing: 'ease-in', fill: 'forwards' }).finished.then(done, done);
+  }
   function rated(c, i, level) {
+    leave(level);
     const t = dayNum(), s = streak();
     c.srs = c.srs && typeof c.srs === 'object' ? c.srs : {};
     c.srs[i] = schedule(c.srs[i], level, t);
@@ -32,7 +45,7 @@ window.Plus = (() => {
   }
   function reviewDue() {
     const c = dueCards(current()).length ? current() : state.courses.find((x) => dueCards(x).length);
-    if (!c) { toast('Aucune carte à revoir aujourd\'hui. Bravo !'); return; }
+    if (!c) { toast('Aucune carte à revoir aujourd\'hui.'); return; }
     stopVoice();
     flush();
     const due = dueCards(c);
@@ -52,7 +65,7 @@ window.Plus = (() => {
     $('todayText').textContent = [
       s.n ? plural(s.n, 'jour de suite', 'jours de suite') : '',
       n ? plural(n, 'carte à revoir aujourd\'hui', 'cartes à revoir aujourd\'hui') : 'Rien à revoir aujourd\'hui',
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(', ');
     $('btnToday').hidden = !n;
   }
   const inDays = (n) => (n <= 1 ? 'demain' : `dans ${n} j`);
@@ -222,7 +235,7 @@ window.Plus = (() => {
     const body = `${titleOf(c)}\n\n${spoken(c.notes)}`;
     try {
       if (navigator.share) await navigator.share({ title: titleOf(c), text: body });
-      else { await navigator.clipboard.writeText(body); toast('Fiche copiée !'); }
+      else { await navigator.clipboard.writeText(body); toast('Fiche copiée.'); }
     } catch (e) { if (e?.name !== 'AbortError') toast('Impossible de partager cette fiche.', true); }
   }
   function notes(c) {
@@ -243,13 +256,13 @@ window.Plus = (() => {
   }
 
   /* ---------- thème ---------- */
-  const THEMES = { auto: ['Thème : auto', 'auto'], light: ['Thème : clair', 'clair'], dark: ['Thème : sombre', 'sombre'] };
+  const THEMES = { auto: 'Thème : auto', light: 'Thème : clair', dark: 'Thème : sombre' };
   const theme = () => { const t = store.get('ct_theme', 'auto'); return Object.hasOwn(THEMES, t) ? t : 'auto'; };
   const night = matchMedia('(prefers-color-scheme: dark)');
   function paintTheme() {
     const t = theme();
     document.documentElement.dataset.theme = t === 'auto' ? (night.matches ? 'dark' : 'light') : t;
-    [$('btnTheme').textContent, $('btnTheme').dataset.ic] = THEMES[t];
+    $('btnTheme').textContent = THEMES[t];
   }
 
   /* ---------- bouton retour d'Android : ferme la fenêtre ou revient au cours, au lieu de quitter l'appli ---------- */
@@ -326,9 +339,9 @@ window.Plus = (() => {
 
   /* ---------- démarrage ---------- */
   function build() {
-    $('tab-cours').prepend(h('div', { id: 'today', class: 'today', hidden: true }, h('span', { id: 'todayText', ic: 'flamme' }), button('Réviser', 'btn primary', reviewDue, { id: 'btnToday' })));
-    $('today').after(h('div', { id: 'welcome', class: 'welcome', hidden: true }, h('h2', {}, 'Première visite ?'), h('p', {}, 'Regarde une fiche et des cartes déjà prêtes, ou ajoute ton propre cours ci-dessous.'), button('Essayer avec un exemple', 'btn primary', openExample, { ic: 'exemple' })));
-    $('card').before(h('progress', { id: 'jauge', class: 'jauge', ariaLabel: 'Cartes maîtrisées', hidden: true }));
+    $('tab-cours').prepend(h('div', { id: 'today', class: 'today', hidden: true }, h('span', { id: 'todayText' }), button('Réviser', 'btn primary', reviewDue, { id: 'btnToday' })));
+    $('today').after(h('div', { id: 'welcome', class: 'welcome', hidden: true }, h('h2', {}, 'Première visite ?'), h('p', {}, 'Photographie une page de ton cahier. Tu auras une fiche et des cartes pour réviser.'), button('Voir un exemple', 'btn', openExample)));
+    ($('card').closest('.pile') || $('card')).before(h('progress', { id: 'jauge', class: 'jauge', ariaLabel: 'Cartes maîtrisées', hidden: true }));
     for (const b of document.querySelectorAll('[data-rate]')) b.append(hints[b.dataset.rate] = h('small'));
     $('btnRestart').after(button('', 'btn primary', reviewDue, { id: 'btnNextDue', hidden: true }));
     const tools = h('div', { id: 'notesTools', class: 'tools', hidden: true });
@@ -338,7 +351,7 @@ window.Plus = (() => {
     $('library').before(h('input', { id: 'libSearch', type: 'search', placeholder: 'Chercher dans mes cahiers', ariaLabel: 'Chercher dans mes cahiers', hidden: true, oninput: library }));
     const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restoreBackup });
     $('library').after(h('p', { id: 'libNone', class: 'muted', hidden: true }, 'Aucun cahier trouvé.'), h('div', { class: 'box stack' },
-      h('strong', { ic: 'enregistrer' }, ' Sauvegarde'),
+      h('h3', {}, 'Sauvegarde'),
       h('p', { class: 'muted' }, 'Tes cahiers sont seulement sur ce téléphone. Télécharge une copie pour ne rien perdre ou pour changer d\'appareil. Les quiz et examens en cours n\'y sont pas.'),
       h('div', { class: 'row' }, button('Télécharger une copie', 'mini', saveBackup), button('Restaurer une copie', 'mini', () => pick.click()), pick)));
     document.querySelector('footer .row').prepend(button('', 'link', () => {

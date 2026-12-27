@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cahier Turbo — Révision IA</title>
 <meta name="description" content="Cahier Turbo : transforme tes cours, fichiers et photos de cahier en notes claires, cartes mémoire, quiz et examens blancs avec l'IA.">
-<meta name="theme-color" content="#1d4ed8">
+<meta name="theme-color" content="#2a0e3f">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Cahier Turbo — Révision IA">
@@ -27,39 +27,42 @@
   <header class="top">
     <span class="brand">Cahier <span class="hl">Turbo</span></span>
     <div class="row">
-      <button type="button" id="btnInstall" data-ic="installer" class="chip blue" hidden>Installer</button>
-      <button type="button" id="badgePlan" data-ic="etoile" class="chip gold">Passer Premium</button>
+      <button type="button" id="btnInstall" class="chip blue" hidden>Installer</button>
+      <button type="button" id="badgePlan" class="chip gold">Passer Premium</button>
     </div>
   </header>
 
   <nav class="tabs" aria-label="Menu principal">
-    <button type="button" data-tab="cours" data-ic="cours" class="tab on">Mon Cours</button>
+    <button type="button" data-tab="cours" data-ic="cours" class="tab on">Mon cours</button>
     <button type="button" data-tab="reviser" data-ic="reviser" class="tab">Réviser</button>
     <button type="button" data-tab="biblio" data-ic="cahiers" class="tab"><span>Cahiers (<span id="libCount">0</span>)</span></button>
   </nav>
 
   <section id="tab-cours">
-    <div class="paper">
+    <div class="champ">
       <div class="between">
         <label for="courseTitle" class="label">Titre du cours</label>
-        <button type="button" id="btnNew" class="link">+ Nouveau cours</button>
+        <button type="button" id="btnNew" class="link">Nouveau cours</button>
       </div>
-      <input id="courseTitle" type="text" maxlength="200" placeholder="Ex : Chapitre 3 — La photosynthèse">
-      <div class="grid3">
-        <label class="imp blue" data-ic="fichier">Fichier<input id="fileInput" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.doc,.ppt" class="sr"></label>
-        <label class="imp gold" data-ic="photo">Photo<input id="cameraInput" type="file" accept="image/*" capture="environment" class="sr"></label>
-        <label class="imp gold" data-ic="galerie">Galerie<input id="galleryInput" type="file" accept="image/*" multiple class="sr"></label>
+      <input id="courseTitle" type="text" maxlength="200" placeholder="Chapitre 3">
+      <div class="prendre">
+        <label class="photo">Photo<input id="cameraInput" type="file" accept="image/*" capture="environment" class="sr" aria-label="Prendre mon cahier en photo"></label>
+        <div class="apport">
+          <label class="imp" data-ic="galerie">Galerie<input id="galleryInput" type="file" accept="image/*" multiple class="sr"></label>
+          <label class="imp" data-ic="fichier">PDF ou Word<input id="fileInput" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.doc,.ppt" class="sr" aria-label="PDF ou Word, PowerPoint, texte"></label>
+          <button type="button" id="btnVoice" data-ic="micro" class="imp">Dicter</button>
+        </div>
       </div>
-      <p class="muted">PDF, Word (.docx), PowerPoint (.pptx), texte, ou photos de ton cahier.</p>
-      <button type="button" id="btnVoice" data-ic="micro" class="btn soft">Dicter le cours à l'oral</button>
+    </div>
+    <div class="paper">
       <div class="between">
-        <label for="courseText" class="label">Contenu du cours</label>
+        <label for="courseText" class="label">Texte du cours</label>
         <span id="wordCounter" class="muted">0 mot</span>
       </div>
-      <textarea id="courseText" rows="9" placeholder="Colle ton cours ici, importe un fichier ou prends une photo de ton cahier..."></textarea>
+      <textarea id="courseText" rows="9" placeholder="Écris ou colle ton cours ici."></textarea>
       <div class="grid2">
-        <button type="button" id="btnSave" data-ic="enregistrer" class="btn dark">Enregistrer le cahier</button>
-        <button type="button" id="btnGenerate" data-ic="eclair" class="btn primary">Générer mes révisions</button>
+        <button type="button" id="btnSave" class="btn">Enregistrer</button>
+        <button type="button" id="btnGenerate" class="btn primary">Faire ma fiche</button>
       </div>
     </div>
   </section>
@@ -67,35 +70,35 @@
   <section id="tab-reviser" hidden>
     <p id="reviewTitle" class="review-title"></p>
     <div class="subtabs">
-      <button type="button" data-sub="notes" data-ic="notes" class="tab on">Notes</button>
-      <button type="button" data-sub="cards" data-ic="cartes" class="tab">Cartes</button>
-      <button type="button" data-sub="quiz" data-ic="quiz" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Quiz</button>
-      <button type="button" data-sub="exam" data-ic="examen" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Examen</button>
-      <button type="button" data-sub="tutor" data-ic="tuteur" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Tuteur</button>
+      <button type="button" data-sub="notes" class="tab on">Fiche</button>
+      <button type="button" data-sub="cards" class="tab">Cartes</button>
+      <button type="button" data-sub="quiz" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Quiz</button>
+      <button type="button" data-sub="exam" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Examen</button>
+      <button type="button" data-sub="tutor" class="tab"><span class="lock" data-ic="cadenas"><span class="sr">Premium : </span></span>Tuteur</button>
     </div>
 
     <div id="view-notes" class="paper">
-      <div class="between"><h2>Notes claires</h2><button type="button" id="btnRegen" class="link">Actualiser</button></div>
+      <div class="between"><h2>Ma fiche</h2><button type="button" id="btnRegen" class="link">Refaire</button></div>
       <div id="notesOutput" class="notes"></div>
     </div>
 
     <div id="view-cards" class="paper" hidden>
-      <div class="between"><h2>Cartes mémoire</h2><span id="cardProgress" class="pill"></span></div>
-      <button type="button" id="card" class="flash"><span id="cardSide" class="side"></span><span id="cardText"></span></button>
+      <div class="between"><h2>Cartes</h2><span id="cardProgress" class="pill"></span></div>
+      <div class="pile"><button type="button" id="card" class="flash"><span id="cardSide" class="side"></span><span id="cardText"></span></button></div>
       <div id="rateRow" class="grid3">
         <button type="button" data-rate="hard" class="btn red">À revoir</button>
         <button type="button" data-rate="good" class="btn amber">Moyen</button>
         <button type="button" data-rate="easy" class="btn green">Maîtrisé</button>
       </div>
-      <button type="button" id="btnRestart" data-ic="retour" class="btn soft" hidden>Recommencer les cartes</button>
+      <button type="button" id="btnRestart" class="btn soft" hidden>Recommencer les cartes</button>
       <div id="cardUpsell" class="upsell" hidden>
-        <p>Vérifie que tu as bien retenu : Quiz et Examen blanc noté sur 20.</p>
+        <p>Pour te tester : un quiz corrigé et un examen blanc noté sur 20.</p>
         <button type="button" id="btnUpsell" class="btn primary">Voir Premium</button>
       </div>
     </div>
 
     <div id="view-quiz" class="paper" hidden>
-      <h2>Quiz d'entraînement</h2>
+      <h2>Quiz</h2>
       <div id="quizBody" class="stack"></div>
     </div>
 
@@ -105,21 +108,21 @@
     </div>
 
     <div id="view-tutor" class="paper" hidden>
-      <div class="between"><h2>Tuteur IA</h2><button type="button" id="btnClearChat" class="link">Effacer</button></div>
+      <div class="between"><h2>Tuteur</h2><button type="button" id="btnClearChat" class="link">Effacer</button></div>
       <div id="chat" class="chat" role="log" tabindex="0" aria-label="Conversation" aria-live="polite"></div>
       <form id="chatForm" class="row">
-        <input id="chatInput" type="text" aria-label="Ta question" maxlength="1500" autocomplete="off" placeholder="Ex : Explique-moi ce point simplement">
-        <button type="submit" id="chatSend" data-ic="envoyer" class="btn primary">Envoyer</button>
+        <input id="chatInput" type="text" aria-label="Ta question" maxlength="1500" autocomplete="off" placeholder="Ta question">
+        <button type="submit" id="chatSend" class="btn primary">Envoyer</button>
       </form>
     </div>
   </section>
 
   <section id="tab-biblio" hidden>
-    <div class="paper"><h2>Mes cahiers enregistrés</h2><div id="library" class="stack"></div></div>
+    <div class="paper"><h2>Mes cahiers</h2><div id="library" class="stack"></div></div>
   </section>
 
   <footer>
-    <span>Cahier Turbo — Révision intelligente</span>
+    <span>Cahier Turbo</span>
     <div class="row">
       <a href="/privacy.html" target="_blank" rel="noopener">Confidentialité</a>
       <button type="button" id="btnOwner" class="link" hidden>Propriétaire</button>
@@ -131,20 +134,20 @@
 
 <div id="premiumModal" class="overlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
-    <div class="between"><h3 id="pmTitle">Débloquer Cahier <span class="hl">Turbo</span></h3><button type="button" class="close" data-close="premiumModal" aria-label="Fermer">✕</button></div>
+    <div class="between"><h3 id="pmTitle">Cahier <span class="hl">Turbo</span> Premium</h3><button type="button" class="close" data-close="premiumModal" aria-label="Fermer">✕</button></div>
     <p id="pmState" class="warn" hidden></p>
-    <p>Quiz corrigés, Examen blanc chronométré noté sur 20 et Tuteur IA pour <strong>1500 gourdes (HTG) / 30 jours</strong>. Et plus de place chaque jour : <strong>60 fiches</strong> et <strong>150 lectures de photos</strong> (au lieu de 5 et 20 en gratuit).</p>
+    <p class="prixp"><strong>1500 gourdes pour 30 jours</strong> Tu as les quiz corrigés, l'examen blanc noté sur 20 et le tuteur. Chaque jour, tu peux faire 60 fiches et lire 150 photos, au lieu de 5 et 20.</p>
     <div class="pay">
       <p><strong>Paiement mobile (sans carte bancaire)</strong></p>
-      <p>• <strong>MonCash :</strong> 46423070 (Adael Desinor)</p>
-      <p>• <strong>NatCash :</strong> 35856811 (Adael Edouard Desinor)</p>
-      <p>Envoie ta preuve de paiement sur WhatsApp. Tu recevras un code pour <strong>un seul téléphone</strong>.</p>
-      <a class="btn wa" data-ic="partager" target="_blank" rel="noopener" href="https://wa.me/17249133819?text=Bonjour%2C%20voici%20ma%20preuve%20de%20paiement%20pour%20Cahier%20Turbo%20Premium.">Envoyer sur WhatsApp (+1 724 913 3819)</a>
+      <p><strong>MonCash :</strong> 46423070 (Adael Desinor)</p>
+      <p><strong>NatCash :</strong> 35856811 (Adael Edouard Desinor)</p>
+      <p>Envoie ta preuve de paiement sur WhatsApp, au +1 724 913 3819. Tu recevras un code pour <strong>un seul téléphone</strong>.</p>
+      <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/17249133819?text=Bonjour%2C%20voici%20ma%20preuve%20de%20paiement%20pour%20Cahier%20Turbo%20Premium.">Envoyer sur WhatsApp</a>
     </div>
     <form id="activateForm" class="stack">
       <label for="codeInput" class="label">Tu as déjà ton code d'activation ?</label>
       <input id="codeInput" class="code" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CT-XXXX-XXXX-XXXX-XXXX">
-      <button type="submit" id="btnActivate" class="btn primary">Activer mon accès Premium</button>
+      <button type="submit" id="btnActivate" class="btn primary">Activer Premium</button>
       <p id="activationMsg" class="msg" aria-live="polite"></p>
     </form>
   </div>
@@ -160,7 +163,7 @@
       <p id="ownerErr" class="msg bad" aria-live="polite"></p>
     </form>
     <div id="ownerDash" class="stack" hidden>
-      <div class="row"><button type="button" id="btnTestAi" data-ic="eclair" class="chip blue">Tester l'IA</button><span id="aiStatus" class="muted"></span></div>
+      <div class="row"><button type="button" id="btnTestAi" class="chip blue">Tester l'IA</button><span id="aiStatus" class="muted"></span></div>
       <div class="row"><button type="button" id="btnOwnerOut" class="chip red">Se déconnecter de ce téléphone</button></div>
       <form id="issueForm" class="box stack">
         <strong>Créer un code d'activation</strong>
