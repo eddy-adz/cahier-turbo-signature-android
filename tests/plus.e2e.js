@@ -118,6 +118,15 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     await page.click('[data-tab=biblio]'); await shot('sombre-cahiers'); await page.click('[data-tab=reviser]'); await page.click('#badgePlan'); await shot('sombre-premium'); await page.click('[data-close=premiumModal]');
   });
   await step('hors ligne : l\'appli s\'ouvre', async () => { await ctx.setOffline(true); await page.reload(); assert.ok(await page.isVisible('#offline')); await ctx.setOffline(false); });
+  await step('écran de lancement : une fois, puis plus ; jamais sur un raccourci', async () => {
+    const c3 = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c3.newPage(), there = () => p.locator('#lancement').count();
+    await p.goto(base + '/app.html', { waitUntil: 'commit' }); await p.waitForSelector('#lancement');
+    await p.waitForSelector('#lancement', { state: 'detached', timeout: 3000 });
+    await p.reload(); assert.equal(await there(), 0);
+    await p.evaluate(() => sessionStorage.clear()); await p.goto(base + '/app.html?go=nouveau'); assert.equal(await there(), 0);
+    await p.evaluate(() => sessionStorage.clear()); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(base + '/app.html'); assert.ok(!(await p.locator('#lancement').isVisible()));
+    await c3.close();
+  });
   await step('raccourci, page propriétaire, plus.js absent', async () => {
     await page.goto(base + '/app.html?go=nouveau'); assert.equal(await page.inputValue('#courseText'), '');
     const c2 = await browser.newContext({ serviceWorkers: 'block' }), p = await c2.newPage(); p.on('pageerror', (e) => errors.push('prop ' + e.message));

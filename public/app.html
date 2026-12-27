@@ -19,10 +19,39 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preload" href="/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/titre.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
+<style>
+/* Écran de lancement : le bouton Photo se déclenche et s'ouvre sur l'appli. Tout est ici : il marche même avec un ancien app.css en mémoire,
+   et il disparaît tout seul même si le script ne tourne pas. */
+@property --trou{syntax:"<length>";inherits:false;initial-value:-2px}
+#lancement{position:fixed;inset:0;z-index:100;background:#ffc21a;color:#2a0e3f;-webkit-mask:radial-gradient(circle,#0000 var(--trou),#000 calc(var(--trou) + 1px));mask:radial-gradient(circle,#0000 var(--trou),#000 calc(var(--trou) + 1px));animation:ouvre .5s .62s cubic-bezier(.6,0,.8,.4) forwards}
+#lancement i{--d:min(44vw,210px);position:absolute;inset:0;margin:auto;box-sizing:border-box;display:grid;place-items:center;width:var(--d);height:var(--d);border:calc(var(--d)*.075) solid #fff;outline:calc(var(--d)*.05) solid #2a0e3f;border-radius:50%;background:#d9124f;color:#fff;font:850 calc(var(--d)*.42)/1 Elan,sans-serif;font-stretch:88%;animation:declic .34s .28s ease-in-out,grandit .5s .62s ease-in forwards}
+#lancement p{position:absolute;left:0;right:0;top:calc(50% + min(22vw,105px) + 44px);text-align:center;font:800 2rem/1.2 Titre,sans-serif;letter-spacing:-.02em}
+#lancement b{padding:0 .2em;background:#fff;color:#1d4ed8;font-weight:800}
+:root[data-theme=dark] #lancement{background:#1a0729;color:#ffc21a}
+:root[data-theme=dark] #lancement i{outline-color:#ffc21a}
+@keyframes ouvre{99%{visibility:visible}to{--trou:75vmax;visibility:hidden}}
+@keyframes declic{45%{scale:.82}}
+@keyframes grandit{to{scale:1.5}}
+@media(prefers-reduced-motion:reduce){#lancement{display:none}}
+</style>
 <script>try { const t = JSON.parse(localStorage.getItem('ct_theme')); if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch { /* thème clair */ }</script>
 </head>
 <body>
+<div id="lancement" aria-hidden="true"><i>CT</i><p>Cahier <b>Turbo</b></p></div>
+<script>
+// Une fois par ouverture. Pas pour un raccourci ou un fichier partagé : on va droit au but. Toucher l'écran le passe.
+(() => {
+  const el = document.getElementById('lancement'), end = () => el.remove();
+  let seen = /[?&](go|partage)=/.test(location.search);
+  try { seen = seen || sessionStorage.getItem('ct_lance') === '1'; sessionStorage.setItem('ct_lance', '1'); } catch { /* indisponible */ }
+  if (seen) return end();
+  el.addEventListener('pointerdown', end);
+  el.addEventListener('animationend', (e) => { if (e.target === el) end(); });
+})();
+</script>
 <div class="shell">
   <header class="top">
     <span class="brand">Cahier <span class="hl">Turbo</span></span>
