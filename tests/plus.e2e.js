@@ -137,6 +137,14 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const r = await page.evaluate(async () => { await document.fonts.ready; return { font: document.fonts.check('800 20px Titre'), cut: [...document.querySelectorAll('button')].filter((b) => b.checkVisibility() && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)).map((b) => b.textContent) }; });
     assert.deepEqual(r, { font: true, cut: [] });
   });
+  await step('page de bienvenue : photo animée, cartes, lien vers l\'appli', async () => {
+    const c4 = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c4.newPage();
+    p.on('pageerror', (e) => errors.push('bienvenue ' + e.message));
+    await p.goto(base + '/bienvenue.html'); await p.click('#declic'); await p.waitForFunction(() => document.querySelectorAll('.vol').length === 6); await p.waitForFunction(() => !document.querySelector('.vol'));
+    await p.click('#carte'); await p.click('[data-n="0"]'); await p.waitForFunction(() => /newton/.test($('reponse').textContent)); assert.match(await p.textContent('#compte'), /^0 sur 5/);
+    for (let i = 0; i < 5; i++) { await p.click('#carte'); await p.click('[data-n="1"]'); await p.waitForFunction(() => !$('carte').classList.contains('tournee')); }
+    assert.match(await p.textContent('#compte'), /toutes/); await p.click('.une .bouton'); await p.waitForSelector('#courseText');
+  });
   await step('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
   await browser.close(); srv.close();
 })();

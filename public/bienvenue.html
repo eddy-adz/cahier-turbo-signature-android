@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cahier Turbo : ton cahier en photo, ta fiche prête</title>
+<meta name="description" content="Prends ton cahier en photo : Cahier Turbo en fait une fiche claire et des cartes pour réviser. Gratuit pour commencer.">
+<meta name="theme-color" content="#ffc21a">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Cahier Turbo">
+<meta property="og:description" content="Prends ton cahier en photo. Tu as une fiche claire et des cartes pour réviser.">
+<meta property="og:image" content="https://cahier-turbo.lovable.app/apercu.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon-192.png">
+<link rel="preload" href="/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/bienvenue.css">
+</head>
+<body>
+<header class="haut">
+  <a class="logo" href="/app.html">Cahier <b>Turbo</b></a>
+  <a class="lien" href="/app.html">Ouvrir l'appli</a>
+</header>
+
+<main>
+<section class="une">
+  <div class="mots">
+    <h1><span class="l1">Prends ton</span> <span class="l2">cahier en photo.</span> <span class="l3">Révise.</span></h1>
+    <p>Cahier Turbo lit ton écriture. Tu as une fiche claire et des cartes pour réviser.</p>
+    <a class="bouton" href="/app.html">Commencer gratuitement</a>
+    <p class="note">Sans inscription. 5 fiches et 20 photos par jour.</p>
+  </div>
+
+  <div class="scene" id="scene">
+    <div class="page" aria-hidden="true">
+      <p class="t">La photosynthèse</p>
+      <p>Il faut à la plante de l'<i data-mot>eau</i>, du <i data-mot>gaz carbonique</i> et de la <i data-mot>lumière</i>. La <i data-mot>chlorophylle</i> capte la lumière. On obtient du <i data-mot>glucose</i> et de l'<i data-mot>oxygène</i>.</p>
+    </div>
+    <div class="viseur" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button type="button" class="declic" id="declic">Photo</button>
+    <div class="fiche">
+      <h2>La photosynthèse</h2>
+      <dl>
+        <div><dt>Il faut</dt><dd><b data-mot>eau</b> <b data-mot>gaz carbonique</b> <b data-mot>lumière</b></dd></div>
+        <div><dt>Qui capte la lumière</dt><dd><b data-mot>chlorophylle</b></dd></div>
+        <div><dt>On obtient</dt><dd><b data-mot>glucose</b> <b data-mot>oxygène</b></dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="jeu">
+  <div class="mots">
+    <h2>Réponds avant de retourner la carte</h2>
+    <p>Une carte ratée revient demain. Une carte sue revient de plus en plus tard, pour que tu la retiennes jusqu'à l'examen.</p>
+    <p class="compte" id="compte" aria-live="polite"></p>
+  </div>
+  <div class="table">
+    <div class="pile" id="pile"><span class="dessous" aria-hidden="true"></span><span class="dessous" aria-hidden="true"></span>
+      <button type="button" class="carte" id="carte"><span class="face"><small id="matiere">Histoire</small><span id="question">Qui proclame l'indépendance d'Haïti, le 1er janvier 1804 ?</span></span><span class="face dos"><small>Réponse</small><span id="reponse">Jean-Jacques Dessalines, aux Gonaïves.</span></span></button>
+    </div>
+    <div class="choix" id="choix">
+      <button type="button" data-n="0">À revoir</button>
+      <button type="button" data-n="1">Maîtrisé</button>
+    </div>
+  </div>
+</section>
+
+<section class="apporte">
+  <h2>Apporte ton cours comme il est</h2>
+  <ul>
+    <li class="a1">une photo</li>
+    <li class="a2">un PDF</li>
+    <li class="a3">un PowerPoint</li>
+    <li class="a4">un Word</li>
+    <li class="a5">ta voix</li>
+  </ul>
+</section>
+
+<section class="prix">
+  <h2>Commence gratuitement. Passe Premium avant l'examen.</h2>
+  <table>
+    <thead><tr><td></td><th scope="col">Gratuit</th><th scope="col">Premium</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Fiches par jour</th><td>5</td><td>60</td></tr>
+      <tr><th scope="row">Photos lues par jour</th><td>20</td><td>150</td></tr>
+      <tr><th scope="row">Cartes pour réviser</th><td>Oui</td><td>Oui</td></tr>
+      <tr><th scope="row">Quiz corrigés</th><td>Non</td><td>Oui</td></tr>
+      <tr><th scope="row">Examen blanc noté sur 20</th><td>Non</td><td>Oui</td></tr>
+      <tr><th scope="row">Tuteur pour poser tes questions</th><td>Non</td><td>Oui</td></tr>
+      <tr class="total"><th scope="row">Prix pour 30 jours</th><td>0</td><td>1500 gourdes</td></tr>
+    </tbody>
+  </table>
+  <p>Premium se paie avec MonCash ou NatCash, sans carte bancaire.</p>
+</section>
+
+<section class="fin">
+  <h2><span class="f1">Ton prochain</span> <span class="f2">contrôle</span> <span class="f3">commence ici.</span></h2>
+  <a class="bouton" href="/app.html">Commencer gratuitement</a>
+</section>
+</main>
+
+<footer>
+  <p>Tes cahiers restent sur ton téléphone. Tes fiches et tes cartes s'ouvrent même sans connexion. L'IA peut se tromper : garde ton cahier à côté pour vérifier.</p>
+  <a href="/privacy.html">Confidentialité</a>
+</footer>
+<script src="/bienvenue.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+/* Page d'accueil de Cahier Turbo. Couleurs des tap-taps, en grands aplats. Une seule vedette : le déclencheur. */
+@font-face{font-family:Elan;src:url(/fonts/anybody.woff2) format("woff2");font-stretch:50% 150%;font-weight:850;font-display:swap}
+@font-face{font-family:Ecolier;src:url(/fonts/ecolier.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Texte;src:url(/fonts/texte-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Texte;src:url(/fonts/texte-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Titre;src:url(/fonts/titre.woff2) format("woff2");font-weight:800;font-display:swap}
+:root{--mangue:#ffc21a;--hibiscus:#d9124f;--lagon:#087a76;--aubergine:#2a0e3f;--papier:#fff;--bleu:#1d4ed8;--bord:clamp(20px,5vw,72px);--elan:cubic-bezier(.2,.9,.25,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;background:var(--mangue)}
+body{overflow-x:clip;font:1.125rem/1.55 Texte,system-ui,sans-serif;color:var(--aubergine);background:var(--papier)}
+a{color:inherit}
+h1,.jeu h2,.apporte h2,.prix h2,.fin h2,.apporte li{font-family:Elan,system-ui,sans-serif;font-weight:850;line-height:1;letter-spacing:-.01em;text-wrap:balance}
+:focus-visible{outline:4px solid var(--aubergine);outline-offset:4px;box-shadow:0 0 0 4px var(--papier)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+section{padding:clamp(72px,11vw,150px) var(--bord)}
+.bouton{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:14px 28px;border-radius:999px;background:var(--aubergine);color:var(--papier);font-weight:700;font-size:1.1875rem;text-decoration:none;transition:scale .15s}
+.bouton:active{scale:.96}
+
+.haut{display:flex;justify-content:space-between;align-items:center;padding:16px var(--bord);background:var(--mangue)}
+.logo{font:800 1.5rem/1.2 Titre,sans-serif;letter-spacing:-.02em;text-decoration:none}
+.logo b{padding:0 .2em;background:var(--papier);color:var(--bleu)}
+.lien{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+
+/* 1. la photo */
+.une{padding-top:clamp(16px,3vw,48px);background:var(--mangue);display:grid;gap:56px}
+.une .mots{container-type:inline-size}
+h1 span{display:block;white-space:nowrap;font-size:15.5cqi;line-height:.98}
+.l1{font-stretch:99%}.l2{font-stretch:67%}h1 .l3{font-stretch:150%;font-size:16.4cqi}
+.une p{max-width:30em;margin-top:20px;font-size:1.25rem;line-height:1.4}
+.une .bouton{margin-top:24px}
+.une .note{margin-top:12px;font-size:1rem}
+.scene{position:relative;container-type:inline-size;width:100%;max-width:640px;margin:0 auto;aspect-ratio:1/1.3}
+.page{position:absolute;left:1%;top:0;width:84%;height:70%;overflow:hidden;rotate:-4deg;padding:0 5cqi 0 15cqi;font:4.1cqi/8cqi Ecolier,cursive;color:#23389a;--l:#c9cfee;background:linear-gradient(90deg,transparent 12cqi,#ef6a7a 12cqi calc(12cqi + 2px),transparent 0),repeating-linear-gradient(transparent 0 calc(8cqi - 1.5px),#a9b2e2 0 8cqi),repeating-linear-gradient(transparent 0 calc(2cqi - 1px),#e8ebfa 0 2cqi),var(--papier);background-position:0 0,0 -1.9cqi,0 -1.9cqi,0 0}
+.une .page p{margin:0;max-width:none;font:inherit}
+.une .page .t{margin-top:8cqi;color:var(--hibiscus)}
+.page i{font-style:normal;background:linear-gradient(#ffe03a,#ffe03a) 0 60%/100% 62% no-repeat}
+.viseur{position:absolute;left:6%;top:4%;width:74%;height:61%;rotate:-4deg}
+.viseur i{position:absolute;width:9cqi;height:9cqi;border:1.3cqi solid var(--aubergine);border-right:0;border-bottom:0}
+.viseur i:nth-child(2){right:0;rotate:90deg}.viseur i:nth-child(3){right:0;bottom:0;rotate:180deg}.viseur i:nth-child(4){bottom:0;rotate:270deg}
+.declic{position:absolute;z-index:3;left:4%;bottom:6%;width:25cqi;height:25cqi;font:700 max(5cqi,1rem) Texte,sans-serif;color:var(--papier);border-radius:50%;border:1.6cqi solid var(--papier);background:var(--hibiscus);outline:1cqi solid var(--aubergine);cursor:pointer;transition:scale .12s}
+.declic:active,.prise .declic{scale:.88}
+.declic:focus-visible{outline-width:2cqi}
+.fiche{position:absolute;z-index:2;right:0;bottom:0;width:64%;padding:4.5cqi 5cqi;border-radius:4cqi;background:var(--aubergine);color:var(--papier);rotate:2deg}
+.fiche h2{font:850 6.2cqi/1.1 Elan,sans-serif;font-stretch:72%}
+.fiche dt{margin-top:2.6cqi;font-size:max(3.3cqi,.8rem);color:#d9c8e8}
+.fiche dd{display:flex;flex-wrap:wrap;gap:0 3cqi}
+.fiche b{font-size:max(4.7cqi,1.05rem);line-height:1.35;color:var(--mangue)}
+.eclair{position:absolute;z-index:4;inset:4% 20% 35% 6%;rotate:-4deg;background:#fff;pointer-events:none}
+.vol{position:absolute;z-index:5;left:0;top:0;white-space:nowrap;pointer-events:none;font:4.1cqi/1.6 Ecolier,cursive;color:var(--aubergine);background:#ffe03a;padding:0 .3em}
+@media(min-width:900px){
+  .une{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:center;padding-bottom:90px}
+  .scene{max-width:min(600px,62vh)}
+}
+
+/* 2. les cartes */
+.jeu{background:var(--lagon);color:var(--papier);display:grid;gap:48px;overflow:clip}
+.jeu h2{font-size:clamp(2.4rem,6.4vw,5rem);font-stretch:70%}
+.jeu .mots p{max-width:32em;margin-top:20px}
+.jeu .compte{font-weight:700;min-height:1.6em}
+.table{width:100%;max-width:440px;margin:0 auto}
+.pile{position:relative;aspect-ratio:5/4;perspective:1200px}
+.dessous{position:absolute;inset:0;border-radius:20px;background:var(--hibiscus);rotate:5deg}
+.dessous+.dessous{background:var(--mangue);rotate:-3.5deg}
+.carte{position:absolute;inset:0;width:100%;border:0;background:none;color:var(--aubergine);font:inherit;cursor:pointer;transform-style:preserve-3d;transition:transform .55s var(--elan)}
+.carte.tournee{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:24px;border-radius:20px;background:var(--papier);text-align:left;backface-visibility:hidden;-webkit-backface-visibility:hidden;font:850 clamp(1.5rem,6.4vw,2.1rem)/1.12 Elan,sans-serif;font-stretch:78%}
+.face small{font:700 1rem/1.4 Texte,sans-serif}
+.dos{transform:rotateY(180deg);background:var(--aubergine);color:var(--mangue)}
+.dos small{color:var(--papier)}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:36px;visibility:hidden}
+.choix.la{visibility:visible}
+.choix button{min-height:56px;border:2px solid var(--papier);border-radius:999px;background:none;color:inherit;font:700 1.125rem Texte,sans-serif;cursor:pointer}
+.choix button+button{background:var(--papier);color:var(--lagon)}
+.jeu :focus-visible{outline-color:var(--mangue);box-shadow:none}
+@media(max-width:350px){.bouton{padding:14px 20px;font-size:1.0625rem}}
+@media(min-width:900px){.jeu{grid-template-columns:1.1fr 1fr;align-items:center}}
+
+/* 3. ce qu'on apporte : les mots s'étirent quand on descend */
+.apporte{container-type:inline-size;overflow:clip}
+.apporte h2{font-size:clamp(1.5rem,3vw,2.2rem);font-stretch:80%}
+.apporte ul{list-style:none;margin-top:28px}
+.apporte li{white-space:nowrap;font-size:15cqi;line-height:1.06;font-stretch:var(--large)}
+.a1{--large:115%;color:var(--hibiscus)}.a2{--large:150%}.a3{--large:78%;color:var(--lagon)}.a4{--large:136%}.a5{--large:150%;color:var(--bleu)}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+  .apporte li{animation:etire linear both;animation-timeline:view();animation-range:entry 20% cover 48%}
+  @keyframes etire{from{font-stretch:50%}to{font-stretch:var(--large)}}
+}}
+
+/* 4. le prix */
+.prix{background:var(--aubergine);color:var(--papier)}
+.prix h2{max-width:15em;font-size:clamp(2rem,5vw,4rem);font-stretch:70%;line-height:1.05}
+table{width:100%;max-width:860px;margin-top:44px;border-collapse:collapse}
+th,td{padding:14px 0 14px 12px;text-align:right;vertical-align:baseline}
+tbody th{padding-left:0;text-align:left;font-weight:400}
+tbody tr{border-top:1px solid #6b4d82}
+td:nth-child(3),th:nth-child(3){color:var(--mangue);font-weight:700}
+.total>*{padding-top:22px;font-weight:700;font-size:1.25rem}
+.prix p{margin-top:28px;max-width:32em}
+
+/* 5. la fin */
+.fin{background:var(--hibiscus);color:var(--papier);container-type:inline-size}
+.fin h2 span{display:block;white-space:nowrap;font-size:14.5cqi;line-height:1}
+.f1{font-stretch:90%}.f2{font-stretch:134%}.f3{font-stretch:83%}
+.fin .bouton{margin-top:40px;background:var(--mangue);color:var(--aubergine)}
+footer{padding:36px var(--bord) calc(36px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:12px 40px;justify-content:space-between;font-size:1rem}
+footer p{max-width:38em}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
