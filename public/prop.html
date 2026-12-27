@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<style>html{background:#ffc21a;color:#2a0e3f;font:700 1.0625rem/1.5 system-ui,sans-serif}</style>
 <title>Cahier Turbo — Propriétaire</title>
 <script>
 // Page privée du propriétaire : c'est l'appli (app.html) avec la connexion par mot de passe.
@@ -15,8 +16,8 @@ fetch('/app.html', { cache: 'no-cache' })
       .replace('<title>Cahier Turbo — Révision IA</title>', '<title>Cahier Turbo — Propriétaire</title>')
       .replace('<meta name="description"', '<meta name="robots" content="noindex, nofollow"><meta name="description"')
       .replace('href="/manifest.json"', 'href="/prop-manifest.json"')
-      // Pas de page sans style qui clignote : fond de cahier tout de suite, puis un petit script juste après la feuille de style fait attendre l'affichage du contenu jusqu'à ce qu'elle soit chargée.
-      .replace('<link rel="stylesheet" href="/app.css">', '<style>html{background:#fdfbf7}</style><link rel="stylesheet" href="/app.css"><script>document.documentElement.dataset.css = "1"<\/script>');
+      // Pas de page sans style qui clignote : fond mangue tout de suite, puis un petit script juste après la feuille de style fait attendre l'affichage du contenu jusqu'à ce qu'elle soit chargée.
+      .replace('<link rel="stylesheet" href="/app.css">', '<style>html{background:#ffc21a}</style><link rel="stylesheet" href="/app.css"><script>document.documentElement.dataset.css = "1"<\/script>');
     document.open();
     document.write(html);
     document.close();

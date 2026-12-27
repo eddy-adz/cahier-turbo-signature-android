@@ -4,19 +4,44 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Politique de confidentialité — Cahier Turbo</title>
-<style>body{font-family:-apple-system,Roboto,sans-serif;line-height:1.6;color:#1e293b;background:#fdfbf7;max-width:720px;margin:0 auto;padding:24px 18px}h1{color:#1d4ed8;font-size:1.4rem;border-bottom:2px solid #ef4444;padding-bottom:8px}h2{font-size:1.05rem;margin-top:22px}</style>
+<meta name="theme-color" content="#ffc21a">
+<link rel="icon" href="/icon-192.png">
+<style>
+@font-face{font-family:Elan;src:url(/fonts/anybody.woff2) format("woff2");font-stretch:50% 150%;font-weight:850;font-display:swap}
+@font-face{font-family:Texte;src:url(/fonts/texte-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Texte;src:url(/fonts/texte-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Titre;src:url(/fonts/titre.woff2) format("woff2");font-weight:800;font-display:swap}
+:root{--champ:#ffc21a;--sur-champ:#2a0e3f;--feuille:#fff;--texte:#2a0e3f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--champ:#1a0729;--sur-champ:#ffc21a;--feuille:#2f1445;--texte:#f7f0fc}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--champ);-webkit-text-size-adjust:100%}
+body{max-width:720px;margin:0 auto;padding:12px 10px 48px;font:1.0625rem/1.6 Texte,system-ui,sans-serif;color:var(--texte)}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 10px;color:var(--sur-champ)}
+nav a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-underline-offset:4px}
+.logo{font:800 1.4rem/1.2 Titre,sans-serif;letter-spacing:-.02em;text-decoration:none;white-space:pre}
+.logo b{padding:0 .2em;background:#fff;color:#1d4ed8}
+h1,h2{font-family:Elan,system-ui,sans-serif;font-weight:850;font-stretch:76%;line-height:1.08}
+h1{margin:28px 10px 24px;font-size:clamp(2rem,9vw,3.4rem);color:var(--sur-champ)}
+main{padding:26px clamp(18px,5vw,36px) 32px;border-radius:28px;background:var(--feuille)}
+h2{margin:30px 0 8px;font-size:1.5rem}
+h2:first-child{margin-top:0}
+:focus-visible{outline:3px solid;outline-offset:3px}
+</style>
 </head>
 <body>
-<h1>Politique de confidentialité — Cahier Turbo</h1>
-<h2>1. Ce qui reste sur ton téléphone</h2>
+<header><nav><a class="logo" href="/app.html">Cahier <b>Turbo</b></a><a href="/app.html">Ouvrir l'appli</a></nav>
+<h1>Politique de confidentialité</h1></header>
+<main>
+<h2>Ce qui reste sur ton téléphone</h2>
 <p>Tes cahiers, notes, cartes et conversations sont enregistrés dans la mémoire de ton navigateur. Aucun compte n'est demandé. Si tu effaces les données du navigateur, ils sont perdus : tu peux télécharger une sauvegarde dans l'onglet « Cahiers ». Ce fichier reste chez toi. Un fichier partagé vers l'application est lu sur ton téléphone ; seules les photos et les pages scannées sont envoyées à l'IA pour être lues.</p>
-<h2>2. Ce qui est envoyé pour l'IA</h2>
+<h2>Ce qui est envoyé pour l'IA</h2>
 <p>Quand tu utilises une fonction IA, le texte du cours, les photos à lire et tes questions ou réponses passent par notre serveur puis sont traités par Google Gemini. Si Gemini est indisponible, un autre service peut prendre le relais : Mistral, NVIDIA, Groq, OpenRouter ou Cloudflare. Avec les offres gratuites, ces services peuvent utiliser ces contenus pour améliorer leurs produits. N'envoie pas d'informations personnelles.</p>
-<h2>3. Ce que le serveur enregistre</h2>
+<h2>Ce que le serveur enregistre</h2>
 <p>Pour le Premium : le nom de l'élève, le numéro de transaction, le code, les dates et une empreinte de l'appareil. Les quiz et examens (questions, réponses, notes) sont conservés pour la correction et supprimés après environ 60 jours lors d'une nouvelle épreuve. Des compteurs temporaires (avec l'adresse réseau) servent à bloquer les abus.</p>
-<h2>4. Micro et appareil photo</h2>
+<h2>Micro et appareil photo</h2>
 <p>Ils servent uniquement à la dictée et à la lecture de tes pages. La dictée utilise le service vocal de ton navigateur.</p>
-<h2>5. Paiement et contact</h2>
+<h2>Paiement et contact</h2>
 <p>Aucune carte bancaire ni code MonCash/NatCash n'est demandé dans l'application. Rien n'est revendu. Pour toute question ou suppression de données : WhatsApp <strong>+1 724 913 3819</strong>.</p>
+</main>
 </body>
 </html>

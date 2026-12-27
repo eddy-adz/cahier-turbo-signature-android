@@ -10,3 +10,5 @@ La page de bienvenue et l'appli partagent le même style : les couleurs peintes 
 - **Couleurs** : en haut de `public/app.css`, par rôle. Le thème sombre ne change que les rôles.
 - **Mots** : phrases courtes, on dit ce que fait le bouton. Pas de faux chiffres ni de faux avis.
 - **Accès** : boutons de 44 px minimum, contraste 4,5:1.
+- **Icône** : le bouton Photo avec « CT », sur fond mangue. L'icône, l'aperçu des liens et les affiches reprennent la même scène.
+- **Pages à part** : confidentialité, « page introuvable » et erreur du serveur (ces deux-là sont dans le projet Lovable : `src/routes/__root.tsx` et `src/lib/error-page.ts`).
