@@ -26,9 +26,9 @@
 /* Écran de lancement : le bouton Photo se déclenche et s'ouvre sur l'appli. Tout est ici : il marche même avec un ancien app.css en mémoire,
    et il disparaît tout seul même si le script ne tourne pas. */
 @property --trou{syntax:"<length>";inherits:false;initial-value:-2px}
-#lancement{position:fixed;inset:0;z-index:100;background:#ffc21a;color:#2a0e3f;-webkit-mask:radial-gradient(circle,#0000 var(--trou),#000 calc(var(--trou) + 1px));mask:radial-gradient(circle,#0000 var(--trou),#000 calc(var(--trou) + 1px));animation:ouvre .5s .62s cubic-bezier(.6,0,.8,.4) forwards}
-#lancement i{--d:min(44vw,210px);position:absolute;inset:0;margin:auto;box-sizing:border-box;display:grid;place-items:center;width:var(--d);height:var(--d);border:calc(var(--d)*.075) solid #fff;outline:calc(var(--d)*.05) solid #2a0e3f;border-radius:50%;background:#d9124f;color:#fff;font:850 calc(var(--d)*.42)/1 Elan,sans-serif;font-stretch:88%;animation:declic .34s .28s ease-in-out,grandit .5s .62s ease-in forwards}
-#lancement p{position:absolute;left:0;right:0;top:calc(50% + min(22vw,105px) + 44px);text-align:center;font:800 2rem/1.2 Titre,sans-serif;letter-spacing:-.02em}
+#lancement{--d:min(44vw,210px,40vh);position:fixed;inset:0;z-index:100;background:#ffc21a;color:#2a0e3f;-webkit-mask:radial-gradient(circle,#0000 var(--trou),#000 calc(var(--trou) + 1px));mask:radial-gradient(circle,#0000 var(--trou),#000 calc(var(--trou) + 1px));animation:ouvre .5s .62s cubic-bezier(.6,0,.8,.4) forwards}
+#lancement i{position:absolute;inset:0;margin:auto;box-sizing:border-box;display:grid;place-items:center;width:var(--d);height:var(--d);border:calc(var(--d)*.075) solid #fff;outline:calc(var(--d)*.05) solid #2a0e3f;border-radius:50%;background:#d9124f;color:#fff;font:850 calc(var(--d)*.42)/1 Elan,sans-serif;font-stretch:88%;animation:declic .34s .28s ease-in-out,grandit .5s .62s ease-in forwards}
+#lancement p{position:absolute;left:0;right:0;top:calc(50% + var(--d)/2 + min(44px,8vh));text-align:center;font:800 2rem/1.2 Titre,sans-serif;letter-spacing:-.02em}
 #lancement b{padding:0 .2em;background:#fff;color:#1d4ed8;font-weight:800}
 :root[data-theme=dark] #lancement{background:#1a0729;color:#ffc21a}
 :root[data-theme=dark] #lancement i{outline-color:#ffc21a}
@@ -48,7 +48,13 @@
   let seen = /[?&](go|partage)=/.test(location.search);
   try { seen = seen || sessionStorage.getItem('ct_lance') === '1'; sessionStorage.setItem('ct_lance', '1'); } catch { /* indisponible */ }
   if (seen) return end();
-  el.addEventListener('pointerdown', end);
+  // Le même toucher ne doit pas appuyer sur le bouton caché dessous : on avale son clic.
+  el.addEventListener('pointerdown', () => {
+    const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+    document.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => document.addEventListener('pointerdown', () => document.removeEventListener('click', swallow, true), { capture: true, once: true }));
+    end();
+  });
   el.addEventListener('animationend', (e) => { if (e.target === el) end(); });
 })();
 </script>

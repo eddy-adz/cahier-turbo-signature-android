@@ -123,6 +123,15 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     await p.goto(base + '/app.html', { waitUntil: 'commit' }); await p.waitForSelector('#lancement');
     await p.waitForSelector('#lancement', { state: 'detached', timeout: 3000 });
     await p.reload(); assert.equal(await there(), 0);
+    // Toucher pour passer : rien d'autre ne se déclenche, et le toucher suivant marche.
+    let picked = 0; p.on('filechooser', () => picked++);
+    const photo = await p.locator('.photo').boundingBox(), size = p.viewportSize();
+    for (const [x, y] of [[photo.x + 60, photo.y + 60], [size.width / 2, size.height / 2], [size.width / 2, size.height - 25]]) {
+      await p.evaluate(() => sessionStorage.clear()); await p.reload(); assert.equal(await there(), 1);
+      await p.touchscreen.tap(x, y); await p.waitForTimeout(150);
+      assert.equal(await there(), 0); assert.equal(picked, 0); assert.ok(await p.locator('[data-tab=cours].on').count());
+    }
+    await p.touchscreen.tap(size.width / 2, size.height - 25); await p.waitForSelector('[data-tab=reviser].on');
     await p.evaluate(() => sessionStorage.clear()); await p.goto(base + '/app.html?go=nouveau'); assert.equal(await there(), 0);
     await p.evaluate(() => sessionStorage.clear()); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(base + '/app.html'); assert.ok(!(await p.locator('#lancement').isVisible()));
     await c3.close();
