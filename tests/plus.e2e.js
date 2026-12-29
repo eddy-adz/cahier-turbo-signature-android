@@ -348,12 +348,15 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const n = ia(); await p.evaluate(() => { window.oui = false; $('chatInput').value = 'Encore ?'; return askTutor(new Event('submit')); }); assert.equal(ia(), n + 1); assert.equal(await avis(), 6); await t.c.close();
   });
   await step('anti-robot : une preuve neuve par demande, jamais en Premium, et rien ne bloque sans elle', async () => {
-    const seed = { ct_ai_ok: true }, faux = "let n = 0, f; window.turnstile = { render: (b, o) => { f = o; return 'w'; }, reset() {}, execute() { setTimeout(() => f.callback('preuve' + ++n), 20); } };";
+    const seed = { ct_ai_ok: true }, faux = "let n = 0, f; window.turnstile = { render: (b, o) => { f = o; window.boite = b; return 'w'; }, reset() {}, execute() { (window.vu ||= []).push(boite.checkVisibility()); setTimeout(() => f.callback('preuve' + ++n), 20); } };";
     const essai = async (check, script, opts) => {
       const t = await phone('robot', { healthz: { check }, status: statut(20), notes: { notes: 'N', cards: [] } }, opts), seen = [];
       await t.p.route('https://challenges.cloudflare.com/**', (r) => (script ? r.fulfill({ contentType: 'text/javascript', body: script }) : r.abort()));
       t.p.on('request', (r) => { if (r.url().endsWith('/ct/notes')) seen.push(r.headers()['x-ct-proof'] || ''); });
-      await t.p.evaluate(() => Promise.all([api('notes', {}), api('notes', {}), api('chat', {})])); await t.c.close(); return seen.sort();
+      await t.p.evaluate(() => Promise.all([api('notes', {}), api('notes', {}), api('chat', {})]));
+      // Le cadre se montre à chaque vérification (la case peut servir), puis ne reste jamais sur les fiches.
+      if (seen.join('')) assert.deepEqual(await t.p.evaluate(() => [vu, boite.checkVisibility()]), [[true, true], false], 'cadre');
+      await t.c.close(); return seen.sort();
     };
     assert.deepEqual(await essai('cle', faux, { seed }), ['preuve1', 'preuve2']); assert.deepEqual(await essai('', faux, { seed }), ['', '']);
     assert.deepEqual(await essai('cle', null, { seed }), ['', '']); assert.deepEqual(await essai('cle', faux, actif(20)), ['', '']);

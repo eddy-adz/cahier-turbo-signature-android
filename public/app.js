@@ -168,11 +168,11 @@ async function openGuard() {
   const box = document.body.appendChild(h('div', { class: 'garde' }));
   let done = () => {};
   const id = turnstile.render(box, { sitekey: check, language: 'fr', execution: 'execute', appearance: 'interaction-only', callback: (t) => done(t), 'error-callback': () => { done(''); return true; } });
-  return () => new Promise((ok) => { done = ok; turnstile.reset(id); turnstile.execute(id); });
+  return () => new Promise((ok) => { done = ok; box.hidden = false; turnstile.reset(id); turnstile.execute(id); });
 }
 const newProof = () => Promise.race([
   (guard ||= openGuard()).then((ask) => ask()).catch(() => { guard = null; return ''; }),
-  new Promise((ok) => setTimeout(ok, 20000, ''))]);
+  new Promise((ok) => setTimeout(ok, 20000, ''))]).finally(() => { const box = document.querySelector('.garde'); if (box) box.hidden = true; }); // sinon « Succès ! » reste sur les fiches
 const proof = () => (proofs = proofs.then(newProof)); // une à la fois : chaque preuve ne sert qu'une fois
 async function api(route, body, opts = {}) {
   const headers = { 'content-type': 'application/json', 'x-ct-device': deviceId() };
