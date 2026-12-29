@@ -347,6 +347,18 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     await p.evaluate(() => { window.oui = true; }); await p.click('#btnGenerate'); await p.waitForFunction(() => /Révisions prêtes/.test($('toast').textContent)); assert.ok(ia() > 0); assert.equal(await avis(), 6);
     const n = ia(); await p.evaluate(() => { window.oui = false; $('chatInput').value = 'Encore ?'; return askTutor(new Event('submit')); }); assert.equal(ia(), n + 1); assert.equal(await avis(), 6); await t.c.close();
   });
+  await step('anti-robot : une preuve neuve par demande, jamais en Premium, et rien ne bloque sans elle', async () => {
+    const seed = { ct_ai_ok: true }, faux = "let n = 0, f; window.turnstile = { render: (b, o) => { f = o; return 'w'; }, reset() {}, execute() { setTimeout(() => f.callback('preuve' + ++n), 20); } };";
+    const essai = async (check, script, opts) => {
+      const t = await phone('robot', { healthz: { check }, status: statut(20), notes: { notes: 'N', cards: [] } }, opts), seen = [];
+      await t.p.route('https://challenges.cloudflare.com/**', (r) => (script ? r.fulfill({ contentType: 'text/javascript', body: script }) : r.abort()));
+      t.p.on('request', (r) => { if (r.url().endsWith('/ct/notes')) seen.push(r.headers()['x-ct-proof'] || ''); });
+      await t.p.evaluate(() => Promise.all([api('notes', {}), api('notes', {}), api('chat', {})])); await t.c.close(); return seen.sort();
+    };
+    assert.deepEqual(await essai('cle', faux, { seed }), ['preuve1', 'preuve2']); assert.deepEqual(await essai('', faux, { seed }), ['', '']);
+    assert.deepEqual(await essai('cle', null, { seed }), ['', '']); assert.deepEqual(await essai('cle', faux, actif(20)), ['', '']);
+    const t = await phone('robot', { notes: { error: 'rate_limited', window: 86400, scope: 'proof', status: 429 } }, { seed }); assert.match(await t.p.evaluate(() => api('notes', {}).catch(explain)), /pas un robot/); await t.c.close();
+  });
   await step('propriétaire : compteur des demandes et des pannes', async () => {
     const jour = (n) => new Date((Math.floor(Date.now() / JOUR) - n) * JOUR).toISOString(), d0 = jour(0), d1 = jour(1), ping = { ok: true, ai: true, offer: null };
     const stats = [['s-ok', d0, 412], ['f-all', d0, 390], ['s-rate_limited', d0, 9], ['s-rate_limited-net', d0, 3], ['s-ai_busy', d0, 21], ['s-ai_error', d0, 2], ['s-db_error', d0, 1], ['s-ok', d1, 35]].map(([key, window_start, hits]) => ({ key, window_start, hits }));

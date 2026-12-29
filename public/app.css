@@ -219,6 +219,8 @@ footer .link,footer a{display:inline-flex;align-items:center;min-height:var(--ci
 #offline{margin:8px 0 14px;color:var(--sur-champ)}
 
 /* messages et fenêtres */
+.garde{position:fixed;left:0;right:0;bottom:calc(var(--barre) + var(--bas) + 100px);z-index:61;display:flex;justify-content:center;pointer-events:none}
+.garde>*{pointer-events:auto}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(var(--barre) + var(--bas) + 12px);max-width:620px;margin:0 auto;z-index:60;padding:16px 20px;border-radius:20px;background:var(--aubergine);color:var(--blanc);outline:3px solid var(--mangue);font-weight:700;cursor:pointer;animation:monte .3s var(--elan)}
 .toast.bad{background:#a30d3b;outline-color:var(--blanc)}
 .toastbtn{display:block;min-height:var(--cible);margin-top:8px;padding:0 18px;border-radius:99px;background:var(--mangue);color:var(--aubergine);font-weight:700}

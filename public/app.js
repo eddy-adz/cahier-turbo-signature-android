@@ -131,6 +131,7 @@ function explainCode(e) {
   const d = e.data;
   if (e.code === 'rate_limited') {
     if (!(d.window >= 86400)) return 'Trop d\'essais. Attends quelques minutes.';
+    if (d.scope === 'proof') return 'Impossible de vérifier que tu n\'es pas un robot. Recharge la page, ou essaie avec une autre connexion. Ta limite à toi n\'a pas bougé.';
     if (d.scope === 'site') return SITE_FULL + ' : beaucoup d\'étudiants ont travaillé. Ta limite à toi n\'a pas bougé. Ça revient chaque soir.';
     return isPremium() ? 'Limite du jour atteinte. Elle revient chaque soir.' : LIMIT_FREE + ' : elle revient chaque soir. Premium : 60 fiches et 150 lectures de photos par jour.';
   }
@@ -158,12 +159,28 @@ function deviceId() {
 // Page privée du propriétaire (prop.html) : connexion par mot de passe, tout est débloqué, aucune limite.
 const OWNER_SITE = /\/prop(\.html)?$/.test(location.pathname);
 const ownerPw = () => (OWNER_SITE ? String(store.get('ct_owner_pw', '') || '') : '');
+// Anti-robot (Cloudflare Turnstile) : invisible pour presque tous. Sans preuve après 20 s, on envoie quand même : le serveur garde une part du site pour ces cas.
+let guard = null, proofs = Promise.resolve('');
+async function openGuard() {
+  const { check } = await (await fetch('/api/public/ct/healthz')).json();
+  if (!check) return () => '';
+  await loadScript('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit');
+  const box = document.body.appendChild(h('div', { class: 'garde' }));
+  let done = () => {};
+  const id = turnstile.render(box, { sitekey: check, language: 'fr', execution: 'execute', appearance: 'interaction-only', callback: (t) => done(t), 'error-callback': () => { done(''); return true; } });
+  return () => new Promise((ok) => { done = ok; turnstile.reset(id); turnstile.execute(id); });
+}
+const newProof = () => Promise.race([
+  (guard ||= openGuard()).then((ask) => ask()).catch(() => { guard = null; return ''; }),
+  new Promise((ok) => setTimeout(ok, 20000, ''))]);
+const proof = () => (proofs = proofs.then(newProof)); // une à la fois : chaque preuve ne sert qu'une fois
 async function api(route, body, opts = {}) {
   const headers = { 'content-type': 'application/json', 'x-ct-device': deviceId() };
   const code = store.get('ct_code', null);
   if (code) headers['x-ct-code'] = code;
   if (opts.admin) headers['x-ct-admin'] = encodeURIComponent(opts.admin);
   else if (ownerPw()) headers['x-ct-admin'] = encodeURIComponent(ownerPw());
+  if ((route === 'notes' || route === 'ocr') && !isPremium()) { const p = await proof(); if (p) headers['x-ct-proof'] = p; }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeout || 125000);
   let res, data;
@@ -1135,7 +1152,7 @@ function renderUsage({ stats, freeMax }) {
   const is = (key) => (k) => k === key, known = ['s-ok', 's-ai_busy', 'f-all'];
   const rows = [
     ['Demandes servies', is('s-ok')], [`Part gratuite (${freeMax} par jour)`, is('f-all')], ['IA occupée', is('s-ai_busy')],
-    ['Limite de l\'étudiant atteinte', is('s-rate_limited')], ['Wi-Fi plein', is('s-rate_limited-net')], ['Site plein', is('s-rate_limited-site')],
+    ['Limite de l\'étudiant atteinte', is('s-rate_limited')], ['Wi-Fi plein', is('s-rate_limited-net')], ['Site plein', is('s-rate_limited-site')], ['Robots arrêtés', is('s-rate_limited-proof')],
     ['Pannes', (k) => !known.includes(k) && !k.startsWith('s-rate_limited')]];
   $('usage').replaceChildren(h('strong', {}, 'Utilisation du site'),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { scope: 'col' }, 'Aujourd\'hui'), h('th', { scope: 'col' }, 'Hier'))),
