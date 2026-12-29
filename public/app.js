@@ -159,20 +159,23 @@ function deviceId() {
 // Page privée du propriétaire (prop.html) : connexion par mot de passe, tout est débloqué, aucune limite.
 const OWNER_SITE = /\/prop(\.html)?$/.test(location.pathname);
 const ownerPw = () => (OWNER_SITE ? String(store.get('ct_owner_pw', '') || '') : '');
-// Anti-robot (Cloudflare Turnstile) : invisible pour presque tous. Sans preuve après 20 s, on envoie quand même : le serveur garde une part du site pour ces cas.
-let guard = null, proofs = Promise.resolve('');
+// Anti-robot (Cloudflare Turnstile) : invisible pour presque tous. Sans preuve après 20 s (ou 30 s après l'arrivée de la case à cocher), on envoie quand même : le serveur garde une part du site pour ces cas.
+let guard = null, proofs = Promise.resolve(''), boxShown = () => {};
 async function openGuard() {
   const { check } = await (await fetch('/api/public/ct/healthz')).json();
   if (!check) return () => '';
   await loadScript('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit');
   const box = document.body.appendChild(h('div', { class: 'garde' }));
   let done = () => {};
-  const id = turnstile.render(box, { sitekey: check, language: 'fr', execution: 'execute', appearance: 'interaction-only', callback: (t) => done(t), 'error-callback': () => { done(''); return true; } });
+  const id = turnstile.render(box, { sitekey: check, language: 'fr', execution: 'execute', appearance: 'interaction-only', callback: (t) => done(t), 'before-interactive-callback': () => boxShown(), 'error-callback': () => { done(''); return true; } });
   return () => new Promise((ok) => { done = ok; box.hidden = false; turnstile.reset(id); turnstile.execute(id); });
 }
 const newProof = () => Promise.race([
   (guard ||= openGuard()).then((ask) => ask()).catch(() => { guard = null; return ''; }),
-  new Promise((ok) => setTimeout(ok, 20000, ''))]).finally(() => { const box = document.querySelector('.garde'); if (box) box.hidden = true; }); // sinon « Succès ! » reste sur les fiches
+  new Promise((ok) => {
+    const t = setTimeout(ok, 20000, '');
+    boxShown = () => { boxShown = () => {}; clearTimeout(t); setTimeout(ok, 30000, ''); }; // une seule fois : Cloudflare peut remontrer la case sans fin
+  })]).finally(() => { const box = document.querySelector('.garde'); if (box) box.hidden = true; }); // sinon « Succès ! » reste sur les fiches
 const proof = () => (proofs = proofs.then(newProof)); // une à la fois : chaque preuve ne sert qu'une fois
 async function api(route, body, opts = {}) {
   const headers = { 'content-type': 'application/json', 'x-ct-device': deviceId() };

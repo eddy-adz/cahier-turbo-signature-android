@@ -362,6 +362,16 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     assert.deepEqual(await essai('cle', null, { seed }), ['', '']); assert.deepEqual(await essai('cle', faux, actif(20)), ['', '']);
     const t = await phone('robot', { notes: { error: 'rate_limited', window: 86400, scope: 'proof', status: 429 } }, { seed }); assert.match(await t.p.evaluate(() => api('notes', {}).catch(explain)), /pas un robot/); await t.c.close();
   });
+  await step('anti-robot : 30 secondes entières pour cocher quand la case apparaît, une seule fois par demande', async () => {
+    // La case arrive après 10 s, et Cloudflare la remontre toutes les 5 s (« Résolution de problèmes ») : l'attente ne doit pas s'allonger sans fin.
+    const essai = async (coche) => {
+      const t = await phone('délai', { healthz: { check: 'cle' }, status: statut(20) }, { seed: { ct_ai_ok: true } });
+      await t.p.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: "let f; window.turnstile = { render: (b, o) => { f = o; return 'w'; }, reset() {}, execute() { window.parti = true; for (let s = 10; s <= 90; s += 5) setTimeout(() => f['before-interactive-callback']?.(), s * 1000); if (" + coche + ") setTimeout(() => f.callback('preuve'), " + coche + " * 1000); } };" }));
+      await t.p.clock.install(); await t.p.evaluate(() => { window.recu = null; newProof().then((p) => { recu = p; }); }); await t.p.waitForFunction(() => window.parti, null, { polling: 50 }).catch(() => {});
+      const vu = []; for (const s of [19, 19, 7]) { await t.p.clock.runFor(s * 1000); vu.push(await t.p.evaluate(() => recu)); } await t.c.close(); return vu;
+    };
+    assert.deepEqual(await essai(35), [null, 'preuve', 'preuve'], 'cochée 25 s après son arrivée'); assert.deepEqual(await essai(0), [null, null, ''], 'ignorée');
+  });
   await step('propriétaire : compteur des demandes et des pannes', async () => {
     const jour = (n) => new Date((Math.floor(Date.now() / JOUR) - n) * JOUR).toISOString(), d0 = jour(0), d1 = jour(1), ping = { ok: true, ai: true, offer: null };
     const stats = [['s-ok', d0, 412], ['f-all', d0, 390], ['s-rate_limited', d0, 9], ['s-rate_limited-net', d0, 3], ['s-ai_busy', d0, 21], ['s-ai_error', d0, 2], ['s-db_error', d0, 1], ['s-ok', d1, 35]].map(([key, window_start, hits]) => ({ key, window_start, hits }));
