@@ -78,11 +78,12 @@ function updateWords() {
 /* ---------- messages ---------- */
 let toastTimer = null;
 const LIMIT_FREE = 'Limite gratuite du jour atteinte';
+const SITE_FULL = 'Les demandes gratuites du site sont finies pour aujourd\'hui';
 function toast(msg, bad, keep) {
   const t = $('toast');
   clearTimeout(toastTimer);
   t.textContent = msg;
-  const offer = msg.includes(LIMIT_FREE);
+  const offer = msg.includes(LIMIT_FREE) || msg.includes(SITE_FULL);
   if (offer) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: (ev) => { ev.stopPropagation(); t.hidden = true; openPremium(); } }, 'Voir le Premium'));
   t.className = bad ? 'toast bad' : 'toast';
   t.hidden = false;
@@ -114,7 +115,9 @@ const ERRORS = {
   owner_denied: 'Mot de passe propriétaire refusé : reconnecte-toi.',
   admin_not_configured: 'Ajoute d\'abord le secret ADMIN_PASSWORD dans Lovable.',
   admin_weak: 'Le secret ADMIN_PASSWORD doit contenir au moins 12 caractères.',
-  missing_fields: 'Écris le nom de l\'élève et le numéro de transaction (4 caractères minimum).',
+  pay_error: 'MonCash ne répond pas. Rien n\'est perdu : réessaie dans quelques minutes.',
+  pay_off: 'Le paiement automatique n\'est pas disponible. Suis les étapes ci-dessous.',
+  missing_fields: 'Écris le nom de l\'étudiant et le numéro de transaction (4 caractères minimum).',
   not_found: 'Introuvable sur le serveur.',
 };
 class ApiError extends Error {
@@ -122,16 +125,20 @@ class ApiError extends Error {
 }
 function explain(e) {
   if (!(e instanceof ApiError)) return 'Une erreur est survenue. Réessaie.';
+  return explainCode(e) + (e.data.status >= 500 && e.data.req ? ` (erreur n° ${e.data.req})` : ''); // une panne, pas un simple refus
+}
+function explainCode(e) {
   const d = e.data;
   if (e.code === 'rate_limited') {
     if (!(d.window >= 86400)) return 'Trop d\'essais. Attends quelques minutes.';
+    if (d.scope === 'site') return SITE_FULL + ' : beaucoup d\'étudiants ont travaillé. Ta limite à toi n\'a pas bougé. Ça revient chaque soir.';
     return isPremium() ? 'Limite du jour atteinte. Elle revient chaque soir.' : LIMIT_FREE + ' : elle revient chaque soir. Premium : 60 fiches et 150 lectures de photos par jour.';
   }
   if (e.code === 'too_short') return `Ajoute un cours plus long (au moins ${d.min} mots).`;
-  if (e.code === 'ref_used') return `Ce numéro de transaction a déjà servi (élève : ${d.student}).`;
+  if (e.code === 'ref_used') return `Ce numéro de transaction a déjà servi (étudiant : ${d.student}).`;
   if (e.code === 'premium_required') return ERRORS[d.why] || ERRORS.none;
   if (e.code === 'ai_busy' || e.code === 'ai_error') {
-    const tail = Array.isArray(d.trace) && d.trace.length ? ' [' + d.trace.join(' ').slice(0, 220) + ']' : '';
+    const tail = OWNER_SITE && Array.isArray(d.trace) && d.trace.length ? ' [' + d.trace.join(' ').slice(0, 220) + ']' : '';
     return (e.code === 'ai_busy' && ERRORS['ai_' + d.why] || ERRORS[e.code]) + tail;
   }
   return ERRORS[e.code] || 'Une erreur est survenue. Réessaie.';
@@ -169,9 +176,17 @@ async function api(route, body, opts = {}) {
   if (!res.ok) {
     if (data.error === 'premium_required') refreshPremium();
     if (OWNER_SITE && data.error === 'unauthorized' && !opts.admin) { ownerLogout(ERRORS.owner_denied); throw new ApiError('owner_denied', data); }
-    throw new ApiError(data.error || 'server_error', data);
+    throw new ApiError(data.error || 'server_error', { ...data, status: res.status });
   }
   return data;
+}
+
+// Demandé une seule fois par téléphone, avant le tout premier envoi à l'IA.
+function aiOk() {
+  if (store.get('ct_ai_ok', false)) return true;
+  if (!confirm('Avant d\'utiliser l\'IA : ton cours, tes photos et tes questions sont envoyés à des services d\'IA (Google et d\'autres). Ils peuvent les garder, et des personnes peuvent les lire.\n\nN\'envoie rien de personnel : ni nom, ni adresse, ni numéro, ni photo de quelqu\'un.\n\nAppuie sur OK pour continuer.')) { toast('Rien n\'a été envoyé à l\'IA.'); return false; }
+  store.set('ct_ai_ok', true);
+  return true;
 }
 
 /* ---------- Premium (affichage seulement : le serveur revérifie à chaque demande) ---------- */
@@ -181,32 +196,97 @@ const isPremium = () => (OWNER_SITE ? !!ownerPw() : premiumUntil() > Date.now())
 const daysLeft = () => Math.max(1, Math.ceil((premiumUntil() - Date.now()) / 86400000));
 function paintPremium() {
   const on = isPremium(), badge = $('badgePlan');
-  const soon = !OWNER_SITE && on && daysLeft() <= 3;
+  const soon = !OWNER_SITE && on && daysLeft() <= 5;
   badge.textContent = OWNER_SITE ? (on ? 'Propriétaire' : 'Se connecter')
     : on ? `Premium (${daysLeft()} j)` : 'Passer Premium';
   badge.className = on ? (soon ? 'chip orange' : 'chip green') : 'chip gold';
   document.querySelectorAll('.lock').forEach((x) => { x.hidden = on; });
+  const next = store.get('ct_order', null)?.code; // un code déjà payé prendra la suite tout seul
+  $('renew').hidden = OWNER_SITE || !on || daysLeft() > 5 || !!next;
+  $('renewText').textContent = `Ton Premium finit dans ${daysLeft()} jour${daysLeft() > 1 ? 's' : ''}.`;
   $('cardUpsell').hidden = on || !deckDone(current());
 }
 async function refreshPremium() {
   if (OWNER_SITE) { paintPremium(); return; }
-  if (!store.get('ct_code', null)) { store.del('ct_premium'); premiumWhy = ''; paintPremium(); return; }
+  if (!store.get('ct_code', null)) { store.del('ct_premium'); premiumWhy = ''; paintPremium(); await checkOrder(); return; }
   try {
     const r = await api('status');
     if (r.premium) { store.set('ct_premium', { until: r.until }); premiumWhy = ''; }
     else { store.del('ct_premium'); premiumWhy = r.why; }
   } catch { /* hors ligne : on garde le dernier état connu */ }
   paintPremium();
+  await checkOrder();
+}
+/* Paiement MonCash : la commande reste sur ce téléphone jusqu'à ce que son code soit activé. */
+let checking = null;
+const checkOrder = () => (checking ||= doCheckOrder().finally(() => { checking = null; }));
+async function doCheckOrder() {
+  const o = store.get('ct_order', null);
+  if (OWNER_SITE || !o) return;
+  try {
+    if (!o.code) {
+      if (Date.now() - o.at > 3 * 86400000) return;
+      const r = await api('paid', { order: o.id, student: o.name });
+      if (!r.paid) return;
+      o.code = r.code;
+      store.set('ct_order', o);
+      if (isPremium()) toast('Paiement reçu ! Il prendra la suite de ton Premium actuel.');
+    }
+    if (!isPremium()) {
+      const r = await api('activate', { code: o.code });
+      store.set('ct_code', r.code); store.set('ct_premium', { until: r.until }); store.del('ct_order');
+      premiumWhy = '';
+      $('premiumModal').hidden = true;
+      toast(`Paiement reçu ! Premium activé jusqu'au ${new Date(r.until).toLocaleDateString('fr-FR')}.`);
+    }
+  } catch (e) { return e; } // on réessaie à la prochaine ouverture
+  finally { paintPremium(); paintOrder(); }
+}
+function paintOrder() {
+  if (!$('payForm')) return; // version Play Store
+  const o = store.get('ct_order', null);
+  $('btnPay').hidden = !!o?.code;
+  $('payMsg').className = 'msg';
+  $('payMsg').textContent = o?.code ? `Paiement reçu. Ton prochain code : ${o.code}. Il s'activera tout seul à la fin de ton Premium actuel.` : '';
+}
+async function pay(ev) {
+  ev.preventDefault();
+  const name = $('payName').value.trim(), msg = $('payMsg'), btn = $('btnPay');
+  if (!name) { msg.textContent = 'Écris le nom de l\'étudiant.'; msg.className = 'msg bad'; return; }
+  btn.disabled = true;
+  msg.textContent = 'Ouverture de MonCash...'; msg.className = 'msg';
+  try {
+    // Un paiement précédent est peut-être arrivé : on vérifie avant d'en demander un autre.
+    const had = store.get('ct_order', null), failed = await checkOrder();
+    if (failed) throw failed;
+    if (had && (!store.get('ct_order', null) || store.get('ct_order', null).code)) return;
+    const r = await api('pay');
+    store.set('ct_order', { id: r.order, name, at: Date.now() });
+    location.href = r.url;
+  } catch (e) { msg.textContent = explain(e); msg.className = 'msg bad'; }
+  finally { btn.disabled = false; }
+}
+const frDay = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'America/Port-au-Prince' });
+async function loadOffer() {
+  if (!document.querySelector('#premiumModal .pay')) return; // version Play Store : aucun prix ni paiement
+  let r;
+  try { r = await api('offer'); } catch { return; } // hors ligne : prix normal affiché
+  $('payForm').hidden = !r.moncash;
+  document.querySelectorAll('[data-days]').forEach((x) => { x.textContent = r.offer ? 60 : 30; });
+  $('offerLine').hidden = !r.offer;
+  $('offerLine').textContent = r.offer ? `Offre examens : 60 jours au lieu de 30, jusqu'au ${frDay(r.offer)}.` : '';
 }
 function openPremium() {
   if (OWNER_SITE) { openOwnerSpace(); return; }
   const end = new Date(premiumUntil()).toLocaleDateString('fr-FR'), n = daysLeft();
   $('pmState').textContent = !isPremium() ? ERRORS[premiumWhy] || ''
-    : n > 3 ? `Premium actif jusqu'au ${end}.`
-    : `Premium actif jusqu'au ${end} (${n} jour${n > 1 ? 's' : ''} restant${n > 1 ? 's' : ''}). Pour ne pas être coupé : paie maintenant, garde le code reçu et saisis-le après cette date. Les jours ne s'additionnent pas.`;
+    : n > 5 ? `Premium actif jusqu'au ${end}.`
+    : `Premium actif jusqu'au ${end} (${n} jour${n > 1 ? 's' : ''} restant${n > 1 ? 's' : ''}).` + (!document.querySelector('#premiumModal .pay') || store.get('ct_order', null)?.code ? '' : ` Pour ne pas être coupé : paie maintenant, garde le code reçu et saisis-le après cette date. Les jours ne s'additionnent pas.`);
   $('pmState').hidden = !$('pmState').textContent;
   $('activationMsg').textContent = '';
   $('premiumModal').hidden = false;
+  paintOrder();
+  loadOffer();
 }
 async function activate(ev) {
   ev.preventDefault();
@@ -335,26 +415,18 @@ async function readPdf(buf) {
   const empty = pages.filter((p) => p.length < 20).length;
   if (empty < total) return { text: pages.filter(Boolean).join('\n\n'), note: empty ? ` ${empty} page(s) sans texte (images) : prends-les en photo.` : '' };
   const count = Math.min(total, 10);
-  if (!confirm(`Ce PDF est scanné (des images). Lire ${count} page(s) avec l'IA ?`)) return { text: '', cancelled: true };
+  if (!confirm(`Ce PDF est scanné (des images). Lire ${count} page(s) avec l'IA ?`) || !aiOk()) return { text: '', cancelled: true };
   const out = [];
-  let note = total > count ? ` Seules les ${count} premières pages ont été lues.` : '';
-  for (let i = 1; i <= count; i++) {
-    toast(`L'IA lit la page ${i} / ${count}...`, false, true);
-    const page = await pdf.getPage(i);
+  const r = await readImages(count, async (i) => {
+    const page = await pdf.getPage(i + 1);
     const base = page.getViewport({ scale: 1 });
     const viewport = page.getViewport({ scale: Math.min(2.5, 1600 / Math.max(base.width, base.height)) });
     const canvas = h('canvas', { width: Math.round(viewport.width), height: Math.round(viewport.height) });
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-    try {
-      out.push((await api('ocr', { mime: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.82).split(',')[1] })).text);
-    } catch (e) {
-      if (e.code === 'no_text') continue;
-      if (!out.length) throw e;
-      note = ` Lecture arrêtée à la page ${i} : ${explain(e)}`;
-      break;
-    }
-  }
-  return { text: out.join('\n\n'), note };
+    return { mime: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.82).split(',')[1] };
+  }, 'page', (text) => out.push(text));
+  if (!out.length && r.error) throw r.error;
+  return { text: out.join('\n\n'), note: (total > count ? ` Seules les ${count} premières pages ont été lues.` : '') + (r.problem && ' ' + r.problem) };
 }
 async function readPptx(buf) {
   await loadScript('/vendor/jszip.min.js');
@@ -416,6 +488,47 @@ async function onFile(ev) {
 }
 
 /* ---------- photos ---------- */
+const GROUP = 5, GROUP_SIZE = 6.5e6; // le serveur accepte 5 images et 7 Mo par demande
+/* Lit des images avec l'IA par groupes : un groupe = une seule demande sur le quota gratuit. */
+async function readImages(count, load, word, add) {
+  let done = 0, empty = 0, problem = '', error = null, stop = false, group = [], size = 0;
+  const fail = (list, e) => {
+    const from = list[0].n, to = list[list.length - 1].n;
+    error = e;
+    problem = `${word[0].toUpperCase() + word.slice(1)} ${from}${to > from ? ' à ' + to : ''} : ${explain(e)}`;
+  };
+  const send = async (list) => {
+    const from = list[0].n, to = list[list.length - 1].n;
+    toast(`L'IA lit ${to > from ? `les ${word}s ${from} à ${to}` : `la ${word} ${from}`} / ${count}...`, false, true);
+    try {
+      const r = await api('ocr', list.length > 1 ? { images: list.map((x) => x.image) } : list[0].image);
+      if (add(r.text)) done += list.length - (r.empty || 0);
+      empty += r.empty || 0;
+    } catch (e) {
+      const left = e.code === 'rate_limited' ? e.data.left : 0;
+      if (e.code === 'no_text') empty += list.length;
+      else if (e.code === 'refused' && list.length > 1) { for (const x of list) if (!stop) await send([x]); } // une image refusée ne fait pas perdre les autres
+      else {
+        if (left > 0 && left < list.length) { await send(list.slice(0, left)); if (stop) return; list = list.slice(left); }
+        fail(list, e);
+        stop = e.code !== 'refused';
+      }
+    }
+  };
+  for (let i = 0; i < count && !stop; i++) {
+    let image;
+    try { image = await load(i); } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      fail([{ n: i + 1 }], e);
+      continue;
+    }
+    if (group.length && (group.length === GROUP || size + image.data.length > GROUP_SIZE)) { await send(group); group = []; size = 0; }
+    group.push({ n: i + 1, image });
+    size += image.data.length;
+  }
+  if (group.length && !stop) await send(group);
+  return { done, empty, problem, error };
+}
 async function photoPayload(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -441,24 +554,15 @@ async function photoPayload(file) {
 async function onPhotos(ev) {
   const all = Array.from(ev.target.files || []);
   ev.target.value = '';
-  if (!all.length || state.busy.has('import')) return;
+  if (!all.length || state.busy.has('import') || !aiOk()) return;
   const files = all.slice(0, 10);
   const id = target('');
   importing(true);
-  let done = 0, problem = '';
-  for (const [i, file] of files.entries()) {
-    toast(`L'IA lit la photo ${i + 1} / ${files.length}...`, false, true);
-    try {
-      const r = await api('ocr', await photoPayload(file));
-      if (appendText(id, r.text)) done++;
-    } catch (e) {
-      problem = `Photo ${i + 1} : ${explain(e)}`;
-      if (!['no_text', 'bad_image', 'refused'].includes(e.code)) break;
-    }
-  }
+  const r = await readImages(files.length, (i) => photoPayload(files[i]), 'photo', (text) => appendText(id, text));
   importing(false);
-  if (problem) toast(`${done} photo(s) lue(s) sur ${files.length}. ${problem}${longNote(id)}`, true);
-  else toast(`${done} photo(s) lue(s). Relis le texte avant de générer.` + (all.length > 10 ? ' (10 photos maximum à la fois)' : '') + longNote(id));
+  const problem = [r.empty && `${r.empty} photo(s) sans texte lisible : reprends-les bien éclairées et à plat.`, r.problem].filter(Boolean).join(' ');
+  if (problem) toast(`${r.done} photo(s) lue(s) sur ${files.length}. ${problem}${longNote(id)}`, true);
+  else toast(`${r.done} photo(s) lue(s). Relis le texte avant de générer.` + (all.length > 10 ? ' (10 photos maximum à la fois)' : '') + longNote(id));
 }
 
 /* ---------- dictée ---------- */
@@ -589,6 +693,7 @@ async function generate() {
   if (state.busy.has('notes')) return;
   const c = flush();
   if (!c || c.text.trim().length < 40 || wordCount(c.text) < 8) { toast('Ajoute d\'abord ton cours (au moins quelques phrases).', true); return; }
+  if (!aiOk()) return;
   const { id, text } = c;
   state.busy.add('notes');
   for (const b of [$('btnGenerate'), $('btnRegen')]) { b.disabled = true; b.ariaBusy = 'true'; }
@@ -687,12 +792,15 @@ function rate(level) {
 
 /* ---------- quiz et examen ---------- */
 const sending = new Set();
+const fr = (n) => String(n).replace('.', ',');
 function questionList(c, kind, locked) {
   const t = c[kind], r = t.result;
   return t.questions.map((q, i) => {
     const d = r?.details[i];
     const answer = t.draft[i];
-    const box = h('div', { class: 'q' }, h('p', {}, `${i + 1}. ${q.q} (${q.points} pt${q.points > 1 ? 's' : ''})`));
+    const box = h('div', { class: 'q' }, h('p', {}, `${i + 1}. ${q.q} (${fr(q.points)} pt${q.points > 1 ? 's' : ''})`));
+    if (q.statement) box.prepend(h('p', { class: 'enonce' }, q.statement));
+    if (q.part) box.prepend(h('h3', {}, q.part));
     if (q.type === 'qcm') {
       q.options.forEach((option, n) => {
         const cls = !d ? 'opt' : n === d.correct ? 'opt right' : n === answer ? 'opt wrong' : 'opt';
@@ -700,10 +808,10 @@ function questionList(c, kind, locked) {
           h('input', { type: 'radio', name: `${kind}_${i}`, checked: answer === n, disabled: locked, onchange: () => { t.draft[i] = n; persist(); } }),
           h('span', {}, option)));
       });
-      if (d) box.append(h('p', { class: 'explain' }, `${d.points ? 'Juste' : answer === null || answer === undefined ? 'Pas de réponse' : 'Faux'} (${d.points}/${d.max}). ${d.why}`));
+      if (d) box.append(h('p', { class: 'explain' }, `${d.points ? 'Juste' : answer === null || answer === undefined ? 'Pas de réponse' : 'Faux'} (${fr(d.points)}/${fr(d.max)}). ${d.why}`));
     } else {
-      box.append(h('textarea', { rows: 5, maxLength: 4000, placeholder: 'Rédige ta réponse ici...', value: answer || '', disabled: locked, oninput: (e) => { t.draft[i] = e.target.value; saveLater(); } }));
-      if (d) box.append(h('p', { class: 'explain' }, `${d.points}/${d.max} — ${d.comment}\n\nCorrigé : ${d.model}`));
+      box.append(h('textarea', { rows: q.points > 1 ? 5 : 2, maxLength: 4000, placeholder: 'Rédige ta réponse ici...', value: answer || '', disabled: locked, oninput: (e) => { t.draft[i] = e.target.value; saveLater(); } }));
+      if (d) box.append(h('p', { class: 'explain' }, `${fr(d.points)}/${d.max} — ${d.comment}\n\nCorrigé : ${d.model}`));
     }
     return box;
   });
@@ -714,11 +822,12 @@ function emptyAnswers(t) {
 async function startTest(kind) {
   if (!isPremium()) { openPremium(); return; }
   const c = flush();
-  if (!c || wordCount(c.text) < 60) { toast('Il faut un cours d\'au moins 60 mots.', true); return; }
+  const min = kind === 'exam' ? 120 : 60;
+  if (!c || wordCount(c.text) < min) { toast(`Il faut un cours d'au moins ${min} mots.`, true); return; }
   const { id } = c;
   const key = kind + ':' + id;
-  if (state.busy.has(key)) return;
-  if (kind === 'exam' && !confirm('Examen de 30 minutes, noté sur 20. Une fois rendue, la copie ne peut plus changer. Commencer ?')) return;
+  if (state.busy.has(key) || !aiOk()) return;
+  if (kind === 'exam' && !confirm('Examen de 60 minutes, noté sur 20. Une fois rendue, la copie ne peut plus changer. Commencer ?')) return;
   state.busy.add(key);
   repaint(id);
   try {
@@ -753,7 +862,7 @@ async function submitTest(courseId, kind, auto) {
     const r = await api('submit', { id: t.id, answers: t.draft });
     const now = find(courseId)?.[kind];
     if (now && now.id === t.id) { Object.assign(now, { result: r.result, draft: r.answers || now.draft }); window.Plus?.scored(find(courseId), kind, t.id, r.result); persist(); }
-    if (kind === 'exam') toast(`Examen corrigé : ${r.result.score} / ${r.result.max}`);
+    if (kind === 'exam') toast(`Examen corrigé : ${fr(r.result.score)} / ${r.result.max}`);
   } catch (e) {
     const c = find(courseId);
     if (c?.[kind]?.id === t.id) {
@@ -783,7 +892,7 @@ function renderTest(kind) {
   if (!t) {
     const busy = state.busy.has(kind + ':' + c?.id);
     body.append(
-      h('p', {}, exam ? '10 questions à choix multiples et 2 questions rédigées, en 30 minutes. Noté sur 20.' : '8 questions tirées de ton cours, avec la correction.'),
+      h('p', {}, exam ? 'Comme un vrai examen, en 60 minutes : 10 choix multiples, 3 questions courtes, un exercice et une réponse rédigée. Noté sur 20.' : '8 questions tirées de ton cours, avec la correction.'),
       button(busy ? 'L\'IA prépare les questions...' : exam ? 'Commencer l\'examen' : 'Commencer un quiz', 'btn primary', () => startTest(kind), { disabled: busy, ariaBusy: String(busy) }));
     window.Plus?.scores(c, kind, body);
     return;
@@ -792,7 +901,7 @@ function renderTest(kind) {
   if (t.result) {
     const r = t.result;
     body.append(h('div', { class: 'score' },
-      h('strong', {}, h('span', { class: 'sr' }, 'Note : '), `${r.score} / ${r.max}`),
+      h('strong', {}, h('span', { class: 'sr' }, 'Note : '), `${fr(r.score)} / ${r.max}`),
       h('p', {}, r.late ? 'Copie rendue hors délai : cette note ne compte pas.' : r.score >= r.max * 0.8 ? 'Très bien.' : r.score >= r.max * 0.5 ? 'Assez bien. Relis les corrections.' : 'À revoir. Reprends tes cartes, puis recommence.')));
     body.append(...questionList(c, kind, true), button(exam ? 'Nouvel examen' : 'Nouveau quiz', 'btn dark', () => discard(kind)));
     window.Plus?.scores(c, kind, body);
@@ -811,7 +920,7 @@ const renderQuiz = () => renderTest('quiz');
 const renderExam = () => { renderTest('exam'); paintTimer(); };
 function paintTimer() {
   const t = current()?.exam;
-  const left = !t ? 1800 : t.result || t.done ? 0 : Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000));
+  const left = !t ? 3600 : t.result || t.done ? 0 : Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000));
   $('examTimer').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   $('examTimer').hidden = !!(t && (t.result || t.done));
 }
@@ -849,7 +958,7 @@ async function syncExams() {
 function renderChat() {
   const c = current(), box = $('chat');
   box.replaceChildren(h('div', { class: 'bubble' }, 'Quelle partie du cours n\'est pas claire ? Je suis une IA : vérifie dans ton cahier si un point te semble faux.'));
-  for (const m of c?.chat || []) box.append(h('div', { class: m.role === 'user' ? 'bubble me' : 'bubble' }, m.text));
+  for (const m of c?.chat || []) box.append(h('div', { class: m.role === 'user' ? 'bubble me' : 'bubble' }, m.role === 'user' ? m.text : rich(m.text)));
   const waiting = c && state.busy.has('chat:' + c.id);
   if (waiting) box.append(h('div', { class: 'bubble' }, 'Je réfléchis...'));
   $('chatSend').disabled = !!waiting;
@@ -860,6 +969,7 @@ async function askTutor(ev) {
   const question = $('chatInput').value.trim();
   if (!question) return;
   if (!isPremium()) { openPremium(); return; }
+  if (!aiOk()) return;
   let c = flush();
   if (!c) { c = createCourse('', ''); persist(); }
   const { id } = c;
@@ -969,6 +1079,7 @@ async function loginOwner(ev) {
     $('ownerLogin').hidden = true;
     $('ownerDash').hidden = false;
     $('aiStatus').textContent = r.ai ? '' : 'Ajoute le secret GEMINI_API_KEY dans Lovable.';
+    paintOffer(r.offer);
     await loadLicenses();
   } catch (e) {
     adminPass = '';
@@ -1001,6 +1112,7 @@ async function openOwnerSpace() {
   if (OWNER_SITE && adminPass && $('ownerDash').hidden) {
     $('ownerLogin').hidden = true; $('ownerDash').hidden = false;
     $('aiStatus').textContent = '';
+    adminApi('ping').then((r) => paintOffer(r.offer), () => {});
     await loadLicenses();
   }
 }
@@ -1015,9 +1127,27 @@ async function loadLicenses() {
   try { licenses = (await adminApi('list')).licenses; renderLicenses(); }
   catch (e) { toast(explain(e), true); }
 }
+const paintOffer = (end) => { $('issueDays').options[1].textContent = end ? `60 jours (1500 HTG, offre examens jusqu'au ${frDay(end)})` : '60 jours (3000 HTG)'; };
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Code copié !'); }
   catch { prompt('Copie le code :', text); }
+}
+function showCode(student, code, text) {
+  $('newCode').replaceChildren(
+    h('span', {}, `Code pour ${student} :`), h('span', { class: 'mono' }, code),
+    button('Copier', 'mini', () => copy(code)),
+    h('a', { class: 'btn wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(text) }, 'Envoyer par WhatsApp'));
+  $('newCode').hidden = false;
+}
+// Un seul cadeau par paiement : le serveur refuse deux fois la même référence.
+async function giveBonus(l) {
+  if (!confirm(`Offrir 30 jours à ${l.student} ? Un nouveau code sera créé, à lui envoyer.`)) return;
+  try {
+    const r = await adminApi('issue', { student: l.student, ref: 'BONUS-' + l.pay_ref, days: 30 });
+    showCode(l.student, r.code, `Cahier Turbo t'offre 30 jours de Premium. Ton code : ${r.code}. Active-le quand ton Premium actuel est fini : les jours ne s'additionnent pas.`);
+    await loadLicenses();
+    $('newCode').scrollIntoView({ block: 'center' });
+  } catch (e) { toast(e.code === 'ref_used' ? 'Un cadeau a déjà été donné pour ce paiement.' : explain(e), true); }
 }
 async function issue(ev) {
   ev.preventDefault();
@@ -1028,12 +1158,7 @@ async function issue(ev) {
   $('newCode').hidden = true;
   try {
     const r = await adminApi('issue', { student, ref, days });
-    const text = `Cahier Turbo Premium (${days} jours). Ton code : ${r.code}. Il fonctionne sur un seul téléphone.`;
-    $('newCode').replaceChildren(
-      h('span', {}, `Code pour ${student} :`), h('span', { class: 'mono' }, r.code),
-      button('Copier', 'mini', () => copy(r.code)),
-      h('a', { class: 'btn wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(text) }, 'Envoyer par WhatsApp'));
-    $('newCode').hidden = false;
+    showCode(student, r.code, `Cahier Turbo Premium (${days} jours). Ton code : ${r.code}. Il fonctionne sur un seul téléphone.`);
     $('issueName').value = ''; $('issueRef').value = '';
     await loadLicenses();
   } catch (e) { msg.textContent = explain(e); msg.className = 'msg bad'; }
@@ -1044,24 +1169,50 @@ async function updateLicense(l, action, question) {
   try { await adminApi('update', { id: l.id, action }); await loadLicenses(); toast('Mis à jour.'); }
   catch (e) { toast(explain(e), true); }
 }
+async function deleteLicense(l) {
+  if (!confirm(`Supprimer le code de ${l.student} définitivement ? Impossible à annuler. Ses quiz et examens gardés sur le serveur sont effacés aussi. Le site oublie la transaction ${l.pay_ref} : ne l'accepte pas une deuxième fois.`)) return;
+  try { await adminApi('delete', { id: l.id }); await loadLicenses(); toast('Code supprimé.'); }
+  catch (e) { toast(explain(e), true); }
+}
+const licenseStatus = (l) => {
+  const until = l.expires_at ? new Date(l.expires_at).toLocaleDateString('fr-FR') : '';
+  return l.revoked ? 'Désactivé' : l.expired ? `Expiré le ${until}` : !l.activated_at ? 'Pas encore activé' : l.bound ? `Actif jusqu'au ${until}` : `Libéré (jusqu'au ${until})`;
+};
+function saveCodes() {
+  if (!licenses.length) { toast('Aucun code à télécharger.', true); return; }
+  // L'apostrophe empêche Excel d'exécuter un nom qui commence comme une formule.
+  const cell = (v) => `"${String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
+  const rows = licenses.map((l) => [l.student, l.pay_ref, l.code, l.days, new Date(l.created_at).toLocaleDateString('fr-FR'), licenseStatus(l)]);
+  saveFile('codes', 'csv', '\ufeff' + [['Étudiant', 'Transaction', 'Code', 'Jours', 'Créé le', 'État'], ...rows].map((r) => r.map(cell).join(';')).join('\r\n'));
+  toast('Liste téléchargée. Ne la partage pas : elle contient tous les codes.');
+}
 function renderLicenses() {
   const box = $('codes'), q = $('codeSearch').value.trim().toLowerCase();
   box.replaceChildren();
   const shown = licenses.filter((l) => `${l.student} ${l.pay_ref} ${l.code}`.toLowerCase().includes(q));
   if (!shown.length) { box.append(h('p', { class: 'muted' }, licenses.length ? 'Aucun résultat.' : 'Aucun code créé.')); return; }
   for (const l of shown) {
-    const until = l.expires_at ? new Date(l.expires_at).toLocaleDateString('fr-FR') : '';
-    const status = l.revoked ? 'Désactivé' : l.expired ? `Expiré le ${until}` : !l.activated_at ? 'Pas encore activé' : l.bound ? `Actif jusqu'au ${until}` : `Libéré (jusqu'au ${until})`;
     box.append(h('div', { class: l.revoked || l.expired ? 'license off' : 'license' },
-      h('div', { class: 'between' }, h('strong', {}, `${l.student} (${l.days} j)`), h('span', {}, status)),
+      h('div', { class: 'between' }, h('strong', {}, `${l.student} (${l.days} j)`), h('span', {}, licenseStatus(l))),
       h('span', { class: 'muted' }, 'Transaction : ' + l.pay_ref),
       h('span', { class: 'mono' }, l.code),
       h('div', { class: 'row' },
         button('Copier', 'mini', () => copy(l.code)),
         l.revoked ? button('Réactiver', 'mini', () => updateLicense(l, 'restore', `Réactiver le code de ${l.student} ?`))
           : button('Désactiver', 'mini danger', () => updateLicense(l, 'revoke', `Désactiver le code de ${l.student} ?`)),
-        l.bound ? button('Changer de téléphone', 'mini', () => updateLicense(l, 'reset', `Libérer le code de ${l.student} pour un autre téléphone ? La date de fin ne change pas.`)) : null)));
+        l.bound ? button('Changer de téléphone', 'mini', () => updateLicense(l, 'reset', `Libérer le code de ${l.student} pour un autre téléphone ? La date de fin ne change pas.`)) : null,
+        l.pay_ref.startsWith('BONUS-') ? null : button('Offrir 30 jours', 'mini', () => giveBonus(l)),
+        l.revoked || l.expired ? button('Supprimer', 'mini danger', () => deleteLicense(l)) : null)));
   }
+}
+
+function saveFile(name, ext, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: ext === 'csv' ? 'text/csv' : 'application/json' }));
+  const a = h('a', { href: url, download: `cahier-turbo-${name ? name + '-' : ''}${new Date().toISOString().slice(0, 10)}.${ext}` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 /* ---------- démarrage ---------- */
@@ -1099,6 +1250,8 @@ function init() {
   $('btnRestart').addEventListener('click', () => { const c = current(); if (!c) return; c.queue = (c.cards || []).map((_, i) => i); state.flipped = false; persist(); renderCards(); });
   $('btnUpsell').addEventListener('click', openPremium);
   $('badgePlan').addEventListener('click', openPremium);
+  $('btnRenew').addEventListener('click', openPremium);
+  $('payForm').addEventListener('submit', pay);
   $('activateForm').addEventListener('submit', activate);
   $('chatForm').addEventListener('submit', askTutor);
   $('btnClearChat').addEventListener('click', () => { const c = current(); if (c?.chat?.length && !state.busy.has('chat:' + c.id) && confirm('Effacer la conversation ?')) { c.chat = []; persist(); renderChat(); } });
@@ -1110,6 +1263,7 @@ function init() {
   $('btnTestAi').addEventListener('click', testAi);
   $('issueForm').addEventListener('submit', issue);
   $('codeSearch').addEventListener('input', renderLicenses);
+  $('btnCodesFile').addEventListener('click', saveCodes);
 
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else { refreshPremium(); tick(); } });

@@ -133,12 +133,7 @@ window.Plus = (() => {
   function saveBackup() {
     flush();
     if (!state.courses.length) { toast('Aucun cahier à sauvegarder.', true); return; }
-    const url = URL.createObjectURL(new Blob([backupFile()], { type: 'application/json' }));
-    const a = h('a', { href: url, download: `cahier-turbo-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    saveFile('', 'json', backupFile());
     toast('Sauvegarde téléchargée. Garde ce fichier (Drive, WhatsApp, ordinateur...).');
   }
   /* Ajoute sans jamais écraser un cahier déjà présent sur ce téléphone. */
@@ -252,7 +247,7 @@ window.Plus = (() => {
   }
   function scores(c, kind, body) {
     const list = (Array.isArray(c?.scores) ? c.scores : []).filter((s) => s.kind === kind).slice(-6);
-    if (list.length > 1) body.prepend(h('p', { class: 'muted' }, `Tes dernières notes : ${list.map((s) => `${s.score}/${s.max}`).join(' → ')}`));
+    if (list.length > 1) body.prepend(h('p', { class: 'muted' }, `Tes dernières notes : ${list.map((s) => `${fr(s.score)}/${s.max}`).join(' → ')}`));
   }
 
   /* ---------- thème ---------- */
@@ -328,8 +323,9 @@ window.Plus = (() => {
     try { play = play || sessionStorage.getItem('ct_src') === 'play'; } catch { /* indisponible */ }
     if (play) {
       const pay = document.querySelector('#premiumModal .pay');
-      pay.previousElementSibling.textContent = 'Le Premium ajoute les quiz corrigés, l\'examen blanc chronométré noté sur 20, le Tuteur IA, 60 fiches et 150 lectures de photos par jour.';
+      document.querySelector('#premiumModal .prixp').textContent = 'Le Premium ajoute les quiz corrigés, l\'examen blanc chronométré noté sur 20, le Tuteur IA, 60 fiches et 150 lectures de photos par jour.';
       pay.remove();
+      $('btnRenew').remove();
     }
     if (location.search) history.replaceState(history.state, '', location.pathname);
     if (p.has('partage')) receive().catch(() => toast('Impossible de lire le fichier partagé.', true));

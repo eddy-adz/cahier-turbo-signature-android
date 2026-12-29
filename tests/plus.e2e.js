@@ -32,7 +32,9 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
   const shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
-  const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { console.log('✗', name, '\n  ', e.message); process.exitCode = 1; } };
+  // PART=1 ou PART=2 : la moitié des essais, pour les lancer en même temps. À partir des photos groupées, chaque essai a son propre téléphone.
+  let part = 1;
+  const step = async (name, fn) => { if (name.startsWith('photos groupées')) part = 2; if (process.env.PART && Number(process.env.PART) !== part) return; try { await fn(); console.log('✓', name); } catch (e) { console.log('✗', name, '\n  ', e.message); process.exitCode = 1; } };
   await page.clock.install({ time: new Date('2026-12-26T10:00:00') });
   await page.goto(base + '/app.html');
 
@@ -92,7 +94,7 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
   await step('historique des notes de quiz', async () => {
     await page.evaluate(() => { state.currentId = state.courses[0].id; state.courses[0].text += ' mot'.repeat(80); store.set('ct_premium', { until: Date.now() + 9e8 }); fillEditor(); });
     await page.click('[data-tab=reviser]'); await page.click('[data-sub=quiz]');
-    for (let i = 0; i < 2; i++) { await page.click('text=Commencer un quiz'); await page.click('.opt >> nth=0'); await page.click('text=Corriger mon quiz'); await page.waitForSelector('.score'); if (!i) await page.click('text=Nouveau quiz'); }
+    for (let i = 0; i < 2; i++) { await page.click('text=Commencer un quiz'); await page.click('#quizBody .opt >> nth=0'); await page.click('text=Corriger mon quiz'); await page.waitForSelector('.score'); if (!i) await page.click('text=Nouveau quiz'); }
     assert.match(await page.textContent('#quizBody'), /1\/1 → 1\/1/);
   });
   await step('partage depuis une autre appli (texte puis photo)', async () => {
@@ -111,6 +113,19 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const t = await page.textContent('#premiumModal'); assert.doesNotMatch(t, /MonCash|gourdes|WhatsApp/); assert.ok(await page.isVisible('#codeInput'));
     const p2 = await (await browser.newContext()).newPage(); await p2.goto(base + '/app.html'); await p2.click('#badgePlan'); assert.match(await p2.textContent('#premiumModal'), /MonCash/);
     await page.click('[data-close=premiumModal]');
+  });
+  await step('écran Premium : contenu, étapes, problème et exemple de copie', async () => {
+    const c = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c.newPage(); await p.goto(base + '/app.html'); await p.click('#badgePlan');
+    const t = await p.textContent('#premiumModal'); for (const w of [/60 fiches/, /150 photos/, /numéro de transaction/, /pas immédiat/, /Un problème/, /Exemple inventé/]) assert.match(t, w);
+    assert.ok(!(await p.isVisible('.copie .q'))); await p.click('.copie summary'); assert.ok(await p.isVisible('.copie .q'));
+    assert.match(decodeURIComponent(await p.getAttribute('#premiumModal .wa', 'href')), /Numéro de transaction/);
+    assert.ok(await p.evaluate(() => { const m = document.querySelector('#premiumModal .modal'); return m.scrollWidth <= m.clientWidth; }));
+    await p.goto(base + '/app.html?src=play'); await p.click('#badgePlan'); assert.ok(await p.isVisible('.copie')); assert.doesNotMatch(await p.textContent('#premiumModal'), /MonCash|gourdes|WhatsApp|transaction/);
+    await c.close();
+  });
+  await step('message d\'erreur : aucun code technique pour l\'élève', async () => {
+    const m = await page.evaluate(() => explain(new ApiError('ai_busy', { why: 'busy', trace: ['3.5-flash-lite:429'] })));
+    assert.equal(m, 'L\'IA est très demandée en ce moment. Attends une minute puis réessaie.');
   });
   await step('thème sombre gardé après rechargement', async () => {
     await page.click('#btnTheme'); await page.click('#btnTheme'); await page.reload();
@@ -162,6 +177,193 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     await p.click('#carte'); await p.click('[data-n="0"]'); await p.waitForFunction(() => /newton/.test($('reponse').textContent)); assert.match(await p.textContent('#compte'), /^0 sur 5/);
     for (let i = 0; i < 5; i++) { await p.click('#carte'); await p.click('[data-n="1"]'); await p.waitForFunction(() => !$('carte').classList.contains('tournee')); }
     assert.match(await p.textContent('#compte'), /toutes/); await p.click('.une .bouton'); await p.waitForSelector('#courseText');
+  });
+  await step('photos groupées : une demande par groupe, limites honnêtes', async () => {
+    const c5 = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c5.newPage(); p.on('dialog', (d) => d.accept()); let bodies = [], answer;
+    p.on('pageerror', (e) => errors.push('photos ' + e.message));
+    await p.route('**/api/public/ct/ocr', (r) => { const b = r.request().postDataJSON(); bodies.push(b.images ? b.images.length : 1); const [status, json] = answer(bodies.length, b); return r.fulfill({ status, json }); });
+    await p.goto(base + '/app.html'); await p.evaluate(() => $('lancement')?.remove());
+    const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 40; return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const send = async (n, reply, fake) => {
+      bodies = []; answer = reply; await p.evaluate(() => newCourse());
+      await p.setInputFiles('#galleryInput', Array.from({ length: n }, (_, i) => ({ name: i + '.png', mimeType: 'image/png', buffer: i === fake ? Buffer.from('non') : png })));
+      await p.waitForFunction(() => /photo\(s\) lue/.test($('toast').textContent) && !state.busy.has('import'));
+      const r = { bodies, toast: await p.textContent('#toast'), text: await p.inputValue('#courseText'), offer: await p.isVisible('#toast .toastbtn') }; await p.evaluate(() => { $('toast').textContent = ''; }); return r;
+    };
+    const ok = (k) => [200, { text: 'Groupe ' + k }];
+    let r = await send(7, ok); assert.deepEqual(r.bodies, [5, 2]); assert.equal(r.text, 'Groupe 1\n\nGroupe 2'); assert.match(r.toast, /^7 photo/);
+    r = await send(3, ok, 1); assert.deepEqual(r.bodies, [2]); assert.match(r.toast, /^2 photo\(s\) lue\(s\) sur 3.*Photo 2/);
+    r = await send(3, () => [200, { text: 'Lu', empty: 1 }]); assert.match(r.toast, /^2 photo\(s\) lue\(s\) sur 3.*1 photo\(s\) sans texte/);
+    // Une photo refusée par l'IA ne fait pas perdre les autres.
+    r = await send(3, (k) => (k === 1 || k === 3 ? [422, { error: 'refused' }] : ok(k))); assert.deepEqual(r.bodies, [3, 1, 1, 1]); assert.match(r.toast, /^2 photo.*Photo 2/);
+    // Il reste 2 photos aujourd'hui : on lit ces 2-là, puis on explique.
+    r = await send(5, (k, b) => (k === 1 ? [429, { error: 'rate_limited', window: 86400, left: 2 }] : ok(k))); assert.deepEqual(r.bodies, [5, 2]); assert.match(r.toast, /^2 photo.*Limite gratuite du jour/);
+    // Site plein : ce n'est pas la limite de l'élève, et on n'insiste pas.
+    r = await send(7, () => [429, { error: 'rate_limited', window: 86400, left: 0, scope: 'site' }]); assert.deepEqual(r.bodies, [5]); assert.match(r.toast, /demandes gratuites du site sont finies/); assert.doesNotMatch(r.toast, /Limite gratuite du jour/);
+    assert.ok(r.offer, 'bouton Premium');
+    // Groupe coupé avant 7 Mo, la limite du serveur.
+    await p.evaluate(() => { photoPayload = async () => ({ mime: 'image/jpeg', data: 'A'.repeat(2.5e6) }); });
+    r = await send(4, ok); assert.deepEqual(r.bodies, [2, 2]);
+    await c5.close();
+  });
+  await step('PDF scanné : pages groupées', async () => {
+    const c6 = await browser.newContext({ serviceWorkers: 'block' }), p = await c6.newPage(); const bodies = [];
+    p.on('pageerror', (e) => errors.push('pdf ' + e.message)); p.on('dialog', (d) => d.accept());
+    await p.route('**/api/public/ct/ocr', (r) => { bodies.push((r.request().postDataJSON().images || [1]).length); return r.fulfill({ json: { text: 'Pages ' + bodies.length } }); });
+    // Le vrai lecteur (/vendor) n'est que sur le site : ici, un faux PDF de 6 pages sans texte.
+    await p.route('**/vendor/pdf.min.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.pdfjsLib = { GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.resolve({ numPages: 6, getPage: async () => ({ getTextContent: async () => ({ items: [] }), getViewport: ({ scale }) => ({ width: 200 * scale, height: 200 * scale }), render: () => ({ promise: Promise.resolve() }) }) }) }) };` }));
+    await p.goto(base + '/app.html'); await p.evaluate(() => $('lancement')?.remove());
+    await p.setInputFiles('#fileInput', { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
+    await p.waitForFunction(() => /Fichier importé|Impossible|Aucun/.test($('toast').textContent));
+    assert.deepEqual(bodies, [5, 1]); assert.equal(await p.inputValue('#courseText'), 'Pages 1\n\nPages 2'); await c6.close();
+  });
+  await step('tuteur : les mots importants en gras, sans étoiles', async () => {
+    const c7 = await browser.newContext({ serviceWorkers: 'block' }), p = await c7.newPage(); p.on('pageerror', (e) => errors.push('tuteur ' + e.message));
+    await p.goto(base + '/app.html'); await p.evaluate(() => $('lancement')?.remove());
+    const got = await p.evaluate(() => { const c = createCourse('T', 'x'); c.chat = [{ role: 'user', text: '2**3**4' }, { role: 'model', text: 'Un manteau **ductile**.\n<b>x</b>' }]; state.currentId = c.id; renderChat(); return [...document.querySelectorAll('#chat .bubble')].slice(1).map((b) => [b.textContent, b.querySelector('strong')?.textContent, !!b.querySelector('b')]); });
+    assert.deepEqual(got, [['2**3**4', undefined, false], ['Un manteau ductile.\n<b>x</b>', 'ductile', false]]); await c7.close();
+  });
+  // Rappel, offre examens, MonCash et cadeau : chaque essai a son propre téléphone et un faux serveur.
+  const JOUR = 86400000;
+  const phone = async (name, replies, { url = '/app.html', seed = {} } = {}) => {
+    const c = await browser.newContext({ ...devices['Pixel 7'], locale: 'fr-FR', serviceWorkers: 'block' }), p = await c.newPage(), calls = [];
+    p.on('pageerror', (e) => errors.push(name + ' ' + e.message)); p.on('dialog', (d) => d.accept());
+    await p.addInitScript((x) => { if (sessionStorage.getItem('semé')) return; sessionStorage.setItem('semé', '1'); for (const [k, v] of Object.entries(x)) localStorage.setItem(k, JSON.stringify(v)); }, seed);
+    await p.route('**/api/public/ct/**', (r) => {
+      const n = r.request().url().split('/ct/')[1], b = r.request().postDataJSON(); calls.push([n, b]);
+      const out = typeof replies[n] === 'function' ? replies[n](b) : replies[n] || {};
+      return r.fulfill({ status: out.error ? out.status || 400 : 200, json: out });
+    });
+    await p.goto(base + url); await p.evaluate(() => $('lancement')?.remove());
+    return { p, c, calls, shot: (n) => shots && p.screenshot({ path: `${shots}/${n}.png` }) };
+  };
+  const actif = (days) => ({ seed: { ct_code: 'CT-AAAA', ct_premium: { until: Date.now() + days * JOUR - 60000 } } });
+  const statut = (days) => ({ premium: true, until: Date.now() + days * JOUR - 60000 });
+  await step('rappel : 5 jours avant la fin, pas à 6', async () => {
+    let t = await phone('rappel6', { status: statut(6) }, actif(6)); await t.p.waitForTimeout(200); assert.ok(!(await t.p.isVisible('#renew'))); await t.c.close();
+    t = await phone('rappel5', { status: statut(5), offer: { offer: null, moncash: false } }, actif(5)); await t.p.waitForSelector('#renew:visible');
+    assert.equal(await t.p.textContent('#renewText'), 'Ton Premium finit dans 5 jours.'); await t.shot('rappel');
+    await t.p.click('#btnRenew'); assert.match(await t.p.textContent('#pmState'), /5 jours restants.*paie maintenant/); await t.c.close();
+    t = await phone('rappel1', { status: statut(1) }, actif(1)); await t.p.waitForSelector('#renew:visible'); assert.equal(await t.p.textContent('#renewText'), 'Ton Premium finit dans 1 jour.'); await t.c.close();
+  });
+  await step('sans réglage du propriétaire : prix normal, pas de bouton MonCash', async () => {
+    const t = await phone('normal', { offer: { offer: null, moncash: false } }); await t.p.click('#badgePlan'); for (const f of ['app', 'bienvenue', 'privacy']) assert.doesNotMatch(await (await t.p.request.get(`${base}/${f}.html`)).text(), /natcash/i); await t.p.waitForTimeout(200);
+    assert.equal((await t.p.textContent('.prixp strong')).trim(), '1500 gourdes pour 30 jours'); assert.ok(!(await t.p.isVisible('#payForm'))); assert.ok(!(await t.p.isVisible('#offerLine'))); await t.c.close();
+  });
+  await step('offre examens : 60 jours au même prix, avec la date', async () => {
+    const t = await phone('offre', { offer: { offer: Date.parse('2027-06-15T23:59:59-04:00'), moncash: false } }); await t.p.click('#badgePlan'); await t.p.waitForSelector('#offerLine:visible');
+    assert.equal((await t.p.textContent('.prixp strong')).trim(), '1500 gourdes pour 60 jours'); assert.match(await t.p.textContent('#offerLine'), /jusqu'au 15 juin/); assert.match(await t.p.textContent('.pay ol'), /Les 60 jours commencent/); await t.shot('offre'); await t.c.close();
+  });
+  const libre = { offer: null, moncash: true };
+  await step('MonCash : payer, revenir, Premium actif tout seul', async () => {
+    let paid = false;
+    const t = await phone('moncash', { offer: libre, pay: { order: 'O1', url: base + '/privacy.html' }, paid: () => (paid ? { paid: true, code: 'CT-NEUF' } : { paid: false }), activate: () => ({ code: 'CT-NEUF', until: Date.now() + 30 * JOUR }), status: statut(30) });
+    await t.p.click('#badgePlan'); await t.p.waitForSelector('#payForm:visible');
+    await t.p.click('#btnPay'); assert.match(await t.p.textContent('#payMsg'), /nom de l'étudiant/);
+    await t.p.fill('#payName', 'Marie'); await t.shot('moncash'); await t.p.click('#btnPay'); await t.p.waitForURL('**/privacy.html');
+    await t.p.goto(base + '/app.html'); await t.p.waitForTimeout(300); assert.equal(await t.p.evaluate(() => isPremium()), false); assert.equal(await t.p.evaluate(() => store.get('ct_order').id), 'O1');
+    paid = true; await t.p.reload(); await t.p.waitForFunction(() => isPremium()); assert.match(await t.p.textContent('#toast'), /Paiement reçu/); await t.p.evaluate(() => $('lancement')?.remove()); await t.shot('moncash-recu');
+    assert.deepEqual(t.calls.find((c) => c[0] === 'paid')[1], { order: 'O1', student: 'Marie' }); assert.equal(await t.p.evaluate(() => store.get('ct_order', null)), null); await t.c.close();
+  });
+  await step('MonCash payé en avance : le code attend, puis s\'active à la fin', async () => {
+    let fini = false;
+    const t = await phone('avance', { offer: libre, status: () => (fini ? { premium: false, why: 'expired' } : statut(2)), paid: { paid: true, code: 'CT-SUITE' }, activate: () => ({ code: 'CT-SUITE', until: Date.now() + 30 * JOUR }) }, { seed: { ...actif(2).seed, ct_order: { id: 'O2', name: 'Marie', at: Date.now() } } });
+    await t.p.waitForFunction(() => store.get('ct_order', null)?.code === 'CT-SUITE'); assert.ok(!t.calls.some((c) => c[0] === 'activate')); assert.ok(!(await t.p.isVisible('#renew')));
+    await t.p.click('#badgePlan'); await t.p.waitForSelector('#payForm:visible'); assert.match(await t.p.textContent('#payMsg'), /CT-SUITE/); assert.ok(!(await t.p.isVisible('#btnPay'))); assert.doesNotMatch(await t.p.textContent('#pmState'), /paie maintenant/);
+    fini = true; await t.p.reload(); await t.p.waitForFunction(() => store.get('ct_code') === 'CT-SUITE' && isPremium()); await t.c.close();
+  });
+  await step('MonCash en panne : message clair', async () => {
+    const t = await phone('panne', { offer: libre, pay: { error: 'pay_error', status: 503 } }); await t.p.click('#badgePlan'); await t.p.fill('#payName', 'Marie'); await t.p.click('#btnPay');
+    await t.p.waitForFunction(() => /MonCash ne répond pas/.test($('payMsg').textContent)); assert.ok(await t.p.isEnabled('#btnPay')); await t.c.close();
+  });
+  await step('version Play Store : ni prix, ni offre, ni paiement', async () => {
+    const t = await phone('play', { status: statut(2), offer: { offer: Date.now() + JOUR, moncash: true } }, { ...actif(2), url: '/app.html?src=play' }); await t.p.waitForSelector('#renew:visible'); assert.ok(!(await t.p.isVisible('#btnRenew')));
+    await t.p.click('#badgePlan'); await t.p.waitForTimeout(200); assert.doesNotMatch(await t.p.innerText('#premiumModal'), /gourdes|MonCash|paie /i); assert.ok(!t.calls.some((c) => c[0] === 'offer')); await t.c.close();
+  });
+  await step('propriétaire : offrir 30 jours, une seule fois par paiement', async () => {
+    let given = false; const l = { id: '1', student: 'Marie', pay_ref: 'TX123456', code: 'CT-OLD', days: 30, activated_at: '2026-12-01', expires_at: '2026-12-31', bound: true };
+    const t = await phone('cadeau', { 'admin/ping': { ok: true, ai: true, offer: null }, 'admin/list': { licenses: [l, { ...l, id: '2', pay_ref: 'BONUS-X' }] }, 'admin/issue': () => (given ? { error: 'ref_used', status: 409, student: 'Marie' } : (given = true, { code: 'CT-CADEAU' })) });
+    await t.p.evaluate(() => { $('ownerModal').hidden = false; $('ownerPass').value = 'essai'; $('ownerLogin').requestSubmit(); }); await t.p.waitForSelector('.license');
+    assert.equal(await t.p.locator('text=Offrir 30 jours').count(), 1); await t.shot('proprietaire'); await t.p.click('text=Offrir 30 jours'); await t.p.waitForSelector('#newCode:visible');
+    assert.deepEqual(t.calls.find((c) => c[0] === 'admin/issue')[1], { student: 'Marie', ref: 'BONUS-TX123456', days: 30 }); assert.match(decodeURIComponent(await t.p.getAttribute('#newCode a', 'href')), /CT-CADEAU/); await t.p.waitForTimeout(200); await t.shot('cadeau');
+    await t.p.click('text=Offrir 30 jours'); await t.p.waitForFunction(() => /cadeau a déjà été donné/.test($('toast').textContent)); await t.c.close();
+  });
+  await step('propriétaire : supprimer un code désactivé ou expiré, jamais un code actif', async () => {
+    const l = { id: '1', student: 'Marie', pay_ref: 'TX123456', code: 'CT-ACTIF', days: 30, activated_at: '2026-12-01', expires_at: '2026-12-31', bound: true };
+    let licenses = [l, { ...l, id: '2', student: 'Paul', code: 'CT-COUPE', revoked: true }, { ...l, id: '3', student: 'Anne', code: 'CT-FINI', expired: true }];
+    const t = await phone('supprimer', { 'admin/ping': { ok: true, ai: true, offer: null }, 'admin/list': () => ({ licenses }), 'admin/delete': (b) => { licenses = licenses.filter((x) => x.id !== b.id); return { ok: true }; } });
+    await t.p.evaluate(() => { $('ownerModal').hidden = false; $('ownerPass').value = 'essai'; $('ownerLogin').requestSubmit(); }); await t.p.waitForSelector('.license');
+    const btn = (name) => t.p.locator('.license', { hasText: name }).getByRole('button', { name: 'Supprimer', exact: true });
+    assert.deepEqual([await btn('Marie').count(), await btn('Paul').count(), await btn('Anne').count()], [0, 1, 1]); await btn('Anne').scrollIntoViewIfNeeded(); await t.shot('supprimer');
+    await t.p.evaluate(() => { window.confirm = (q) => { window.question = q; return false; }; }); await btn('Paul').click(); assert.match(await t.p.evaluate(() => window.question), /Paul.*définitivement/s); assert.ok(!t.calls.some((c) => c[0] === 'admin/delete'));
+    await t.p.evaluate(() => { window.confirm = () => true; }); await btn('Paul').click(); await t.p.waitForFunction(() => document.querySelectorAll('.license').length === 2);
+    assert.deepEqual(t.calls.find((c) => c[0] === 'admin/delete')[1], { id: '2' }); await t.c.close();
+  });
+  await step('examen : 4 parties, énoncé visible, une heure, points par question', async () => {
+    const o = (q, points, x = {}) => ({ type: 'open', q, points, ...x });
+    const questions = [...Array.from({ length: 10 }, (_, i) => ({ type: 'qcm', q: 'Choix ' + i, options: ['a', 'b', 'c', 'd'], points: 0.5, ...(i ? {} : { part: 'Partie 1 : choix multiples' }) })), o('Définis A', 1, { part: 'Partie 2 : questions courtes' }), o('Cite B', 1), o('Pourquoi C', 1), o('Calcule D', 2, { part: 'Partie 3 : exercice', statement: 'Une plante reçoit :\n- 10 lux\n- 20 lux' }), o('Compare E', 2), o('Conclus F', 2), o('Rédige G', 6, { part: 'Partie 4 : réponse rédigée' })];
+    const details = questions.map((q) => (q.type === 'qcm' ? { type: 'qcm', points: 0.5, max: 0.5, correct: 0, why: 'ok' } : { type: 'open', points: 0.5, max: q.points, comment: 'Bien', model: 'M' }));
+    const t = await phone('examen', { status: statut(20), exam: { id: 'X1', questions, secondsLeft: 3600 }, submit: { result: { score: 8.5, max: 20, details }, answers: [] } }, actif(20));
+    await t.p.fill('#courseTitle', 'Plantes'); await t.p.fill('#courseText', 'plante '.repeat(119)); await t.p.click('[data-tab=reviser]'); await t.p.click('[data-sub=exam]');
+    await t.p.click('text=Commencer l\'examen'); await t.p.waitForSelector('text=Il faut un cours d\'au moins 120 mots.'); assert.ok(!t.calls.some(([n]) => n === 'exam'));
+    await t.p.evaluate(() => { current().text += ' plante'; $('courseText').value = current().text; });
+    assert.match(await t.p.innerText('#view-exam'), /1 heure|60 minutes/); assert.equal(await t.p.textContent('#examTimer'), '60:00');
+    await t.p.click('text=Commencer l\'examen'); await t.p.waitForSelector('#examBody .q');
+    assert.deepEqual(await t.p.locator('#examBody h3').allTextContents(), ['Partie 1 : choix multiples', 'Partie 2 : questions courtes', 'Partie 3 : exercice', 'Partie 4 : réponse rédigée']);
+    assert.match(await t.p.innerText('#examBody .enonce'), /reçoit :\n- 10 lux\n- 20 lux/); const txt = await t.p.innerText('#examBody'); assert.match(txt, /1\. Choix 0 \(0,5 pt\)/); assert.match(txt, /17\. Rédige G \(6 pts\)/);
+    await t.p.locator('#examBody .enonce').scrollIntoViewIfNeeded(); await t.shot('examen'); await t.p.click('text=Rendre ma copie'); await t.p.waitForSelector('#examBody .score');
+    assert.match(await t.p.innerText('#examBody'), /8,5 \/ 20/); assert.match(await t.p.innerText('#examBody'), /0,5\/6/); await t.shot('examen-corrige'); await t.c.close();
+  });
+  await step('panne du serveur : le numéro d\'erreur est affiché, pas pour un simple refus', async () => {
+    const t = await phone('numero', { status: statut(20) }, actif(20)); await t.p.waitForTimeout(200);
+    const say = (code, data) => t.p.evaluate(([c, d]) => explain(new ApiError(c, d)), [code, data]);
+    assert.match(await say('db_error', { req: 'ab12cd34', status: 503 }), /Réessaie dans un instant\. \(erreur n° ab12cd34\)$/);
+    assert.doesNotMatch(await say('invalid', { req: 'ab12cd34', status: 404 }), /ab12cd34/); await t.c.close();
+    const u = await phone('numero2', { status: statut(20), notes: { error: 'ai_invalid', req: 'ab12cd34', status: 502 } }, actif(20));
+    await u.p.fill('#courseText', COURSE); await u.p.click('#btnGenerate'); await u.p.waitForFunction(() => document.body.innerText.includes('ab12cd34')); await u.c.close();
+  });
+  await step('dans le cadre d\'un autre site : l\'appli et la page propriétaire ne s\'ouvrent pas', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), p = await c.newPage(), other = base.replace('localhost', '127.0.0.1');
+    for (const url of ['/app.html', '/prop.html']) {
+      await p.goto(other + '/privacy.html');
+      await p.evaluate((src) => { document.body.innerHTML = ''; const i = document.createElement('iframe'); i.src = src; i.width = 400; i.height = 700; document.body.append(i); }, base + url);
+      await p.waitForTimeout(1200); const f = p.frames()[1];
+      assert.equal(await f.locator('button, input').count(), 0, url); assert.match(await f.locator('body').innerText(), /Ouvrir Cahier Turbo/, url);
+      const [neuf] = await Promise.all([c.waitForEvent('page'), f.click('a')]); await neuf.waitForSelector('#badgePlan', { state: 'attached' }); await neuf.close();
+    }
+    await c.close();
+  });
+  await step('avant le premier envoi à l\'IA : avertissement, une seule fois ; refuser n\'envoie rien', async () => {
+    const long = (COURSE + ' ').repeat(400), png = { name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
+    const t = await phone('avertir', { status: statut(20), notes: { notes: '## Titre', cards: [] }, chat: { answer: 'ok' }, ocr: { text: 'lu' } }, actif(20)), { p } = t;
+    await p.evaluate(() => { window.dit = []; window.oui = false; window.confirm = (q) => { window.dit.push(q); return window.oui || !/services d'IA/.test(q); }; });
+    const ia = () => t.calls.filter(([n]) => ['notes', 'chat', 'ocr', 'quiz', 'exam'].includes(n)).length, avis = () => p.evaluate(() => window.dit.filter((q) => /services d'IA/.test(q)).length);
+    await p.fill('#courseText', long);
+    await p.click('#btnGenerate'); await p.waitForTimeout(150); assert.deepEqual([ia(), await avis()], [0, 1], 'fiche'); assert.match(await p.textContent('#toast'), /Rien n'a été envoyé/); assert.ok(await p.isEnabled('#btnGenerate'));
+    await p.setInputFiles('#galleryInput', png); await p.waitForTimeout(150); assert.deepEqual([ia(), await avis()], [0, 2], 'photo');
+    for (const k of ['quiz', 'exam']) await p.evaluate((k) => startTest(k), k); assert.deepEqual([ia(), await avis()], [0, 4], 'épreuves');
+    await p.evaluate(() => { $('chatInput').value = 'Pourquoi ?'; return askTutor(new Event('submit')); }); assert.deepEqual([ia(), await avis()], [0, 5], 'tuteur'); assert.equal(await p.inputValue('#chatInput'), 'Pourquoi ?');
+    assert.match(await p.evaluate(() => window.dit[0]), /Google/); assert.match(await p.evaluate(() => window.dit[0]), /rien de personnel/);
+    await p.evaluate(() => { window.oui = true; }); await p.click('#btnGenerate'); await p.waitForFunction(() => /Révisions prêtes/.test($('toast').textContent)); assert.ok(ia() > 0); assert.equal(await avis(), 6);
+    const n = ia(); await p.evaluate(() => { window.oui = false; $('chatInput').value = 'Encore ?'; return askTutor(new Event('submit')); }); assert.equal(ia(), n + 1); assert.equal(await avis(), 6); await t.c.close();
+  });
+  await step('propriétaire : télécharger la liste de tous les codes, sans danger dans Excel', async () => {
+    const l = { id: '1', student: 'Zoé; "la grande"', pay_ref: 'TX123456', code: 'CT-UN', days: 30, created_at: '2026-12-01T10:00:00Z', activated_at: '2026-12-02T10:00:00Z', expires_at: '2027-01-01T10:00:00Z', bound: true };
+    const t = await phone('liste', { 'admin/ping': { ok: true, ai: true, offer: null }, 'admin/list': { licenses: [l, { ...l, id: '2', student: '=1+1', pay_ref: '@SUM(A1)', code: 'CT-DEUX', activated_at: null, expires_at: null }] } });
+    await t.p.evaluate(() => { $('ownerModal').hidden = false; $('ownerPass').value = 'essai'; $('ownerLogin').requestSubmit(); }); await t.p.waitForSelector('.license');
+    await t.p.fill('#codeSearch', 'Zoé'); await t.p.locator('#btnCodesFile').scrollIntoViewIfNeeded(); await t.shot('liste');
+    const [dl] = await Promise.all([t.p.waitForEvent('download'), t.p.click('text=Télécharger la liste')]); assert.match(dl.suggestedFilename(), /^cahier-turbo-codes-\d{4}-\d\d-\d\d\.csv$/);
+    const lines = fs.readFileSync(await dl.path(), 'utf8').split('\r\n'); assert.equal(lines[0], '\ufeff"Étudiant";"Transaction";"Code";"Jours";"Créé le";"État"');
+    assert.match(lines[1], /^"Zoé; ""la grande""";"TX123456";"CT-UN";"30";"01\/12\/2026";"Actif jusqu'au 01\/01\/2027"$/); assert.match(lines[2], /^"'=1\+1";"'@SUM\(A1\)";"CT-DEUX";"30";"01\/12\/2026";"Pas encore activé"$/); assert.equal(lines.length, 3); await t.c.close();
+  });
+  await step('public : universitaires de 18 ans et plus, annoncé partout ; plus aucun « élève » affiché', async () => {
+    const c = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }), p = await c.newPage();
+    for (const n of ['bienvenue', 'app', 'privacy']) {
+      await p.goto(`${base}/${n}.html`); await p.evaluate(() => document.getElementById('lancement')?.remove());
+      const phrase = p.getByText('Pour les étudiants universitaires, 18 ans et plus.').first(); assert.ok(await phrase.isVisible(), n);
+      assert.doesNotMatch(await p.content(), /[ée]lève(?!nt)\b|élèves/i, n); await phrase.scrollIntoViewIfNeeded(); if (shots) await p.screenshot({ path: `${shots}/public-${n}.png` });
+    }
+    const js = fs.readFileSync(path.join(PUB, 'app.js'), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\/\*)/.test(l)).join('\n'); assert.doesNotMatch(js, /élève/i); await c.close();
   });
   await step('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
   await browser.close(); srv.close();

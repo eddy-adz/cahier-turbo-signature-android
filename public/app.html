@@ -2,6 +2,13 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<script>
+// Un autre site ne doit pas afficher l'appli dans un cadre pour faire cliquer sans le savoir. Seule la version de test (adresse avec « -- ») s'ouvre dans l'éditeur Lovable.
+if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
+  document.documentElement.innerHTML = '<body><a target="_blank" rel="noopener" href="' + location.pathname + '">Ouvrir Cahier Turbo</a>';
+  window.stop();
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cahier Turbo — Révision IA</title>
 <meta name="description" content="Cahier Turbo : transforme tes cours, fichiers et photos de cahier en notes claires, cartes mémoire, quiz et examens blancs avec l'IA.">
@@ -74,6 +81,7 @@
   </nav>
 
   <section id="tab-cours">
+    <div id="renew" class="today" hidden><span id="renewText"></span><button type="button" id="btnRenew" class="btn">Prolonger</button></div>
     <div class="champ">
       <div class="between">
         <label for="courseTitle" class="label">Titre du cours</label>
@@ -138,7 +146,7 @@
     </div>
 
     <div id="view-exam" class="paper" hidden>
-      <div class="between sticky"><h2>Examen blanc</h2><span id="examTimer" class="timer">30:00</span></div>
+      <div class="between sticky"><h2>Examen blanc</h2><span id="examTimer" class="timer">60:00</span></div>
       <div id="examBody" class="stack"></div>
     </div>
 
@@ -157,7 +165,7 @@
   </section>
 
   <footer>
-    <span>Cahier Turbo</span>
+    <span>Pour les étudiants universitaires, 18 ans et plus.</span>
     <div class="row">
       <a href="/privacy.html" target="_blank" rel="noopener">Confidentialité</a>
       <button type="button" id="btnOwner" class="link" hidden>Propriétaire</button>
@@ -171,13 +179,51 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
     <div class="between"><h3 id="pmTitle">Cahier <span class="hl">Turbo</span> Premium</h3><button type="button" class="close" data-close="premiumModal" aria-label="Fermer">✕</button></div>
     <p id="pmState" class="warn" hidden></p>
-    <p class="prixp"><strong>1500 gourdes pour 30 jours</strong> Tu as les quiz corrigés, l'examen blanc noté sur 20 et le tuteur. Chaque jour, tu peux faire 60 fiches et lire 150 photos, au lieu de 5 et 20.</p>
+    <div class="prixp"><strong>1500 gourdes pour <span data-days>30</span> jours</strong>
+      <p id="offerLine" hidden></p>
+      <ul>
+        <li><b>60 fiches</b> par jour, au lieu de 5</li>
+        <li><b>150 photos</b> lues par jour, au lieu de 20</li>
+        <li><b>Quiz corrigés</b>, avec l'explication de chaque réponse</li>
+        <li><b>Examen blanc</b> d'une heure avec exercice, noté sur 20</li>
+        <li><b>Tuteur</b> qui répond aux questions sur le cours</li>
+      </ul>
+    </div>
+    <details class="copie">
+      <summary><span class="note">14 / 20</span><span>Exemple d'examen corrigé</span></summary>
+      <p>Exemple inventé, pour montrer la correction. Voici 2 des 17 questions.</p>
+      <div class="q">
+        <p>4. Quel gaz la plante prend-elle dans l'air pour fabriquer son sucre ? (0,5 pt)</p>
+        <p class="opt wrong"><span>Le dioxygène</span></p>
+        <p class="opt right"><span>Le dioxyde de carbone</span></p>
+        <p class="opt"><span>L'azote</span></p>
+        <p class="explain">Faux (0/0,5). La plante prend du dioxyde de carbone et rejette du dioxygène.</p>
+      </div>
+      <div class="q">
+        <p>17. Explique le rôle de la lumière dans la photosynthèse. (6 pts)</p>
+        <p class="ecrit">La lumière donne de l'énergie à la plante pour qu'elle grandisse.</p>
+        <p class="explain">3/6. Tu as bien parlé de l'énergie. Il manque le rôle de la chlorophylle et la fabrication du sucre.</p>
+        <p class="explain"><b>Corrigé :</b> la chlorophylle capte la lumière. Cette énergie sert à fabriquer du sucre avec l'eau et le dioxyde de carbone.</p>
+      </div>
+    </details>
     <div class="pay">
-      <p><strong>Paiement mobile (sans carte bancaire)</strong></p>
-      <p><strong>MonCash :</strong> 46423070 (Adael Desinor)</p>
-      <p><strong>NatCash :</strong> 35856811 (Adael Edouard Desinor)</p>
-      <p>Envoie ta preuve de paiement sur WhatsApp, au +1 724 913 3819. Tu recevras un code pour <strong>un seul téléphone</strong>.</p>
-      <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/17249133819?text=Bonjour%2C%20voici%20ma%20preuve%20de%20paiement%20pour%20Cahier%20Turbo%20Premium.">Envoyer sur WhatsApp</a>
+      <form id="payForm" class="stack" hidden>
+        <h4>Payer avec MonCash, code immédiat</h4>
+        <label for="payName" class="label">Nom de l'étudiant</label>
+        <input id="payName" type="text" maxlength="60" autocomplete="name">
+        <button type="submit" id="btnPay" class="btn primary">Payer 1500 gourdes avec MonCash</button>
+        <p id="payMsg" class="msg" aria-live="polite"></p>
+      </form>
+      <h4>Comment payer, sans carte bancaire</h4>
+      <ol>
+        <li>Envoie 1500 gourdes par <b>MonCash</b> au 46423070 (Adael Desinor).</li>
+        <li>Envoie sur WhatsApp le nom de l'étudiant et le <b>numéro de transaction</b>.</li>
+        <li>Le paiement est vérifié, puis tu reçois ton code. Les <span data-days>30</span> jours commencent quand tu l'actives.</li>
+      </ol>
+      <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/17249133819?text=Bonjour%2C%20j%27ai%20pay%C3%A9%20Cahier%20Turbo%20Premium.%0ANom%20de%20l%27%C3%A9l%C3%A8ve%20%3A%20%0ANum%C3%A9ro%20de%20transaction%20%3A%20">Envoyer sur WhatsApp</a>
+      <p>Une personne vérifie chaque paiement : le code n'est pas immédiat. Paie avant la veille de l'examen.</p>
+      <h4>Un problème ?</h4>
+      <p>Garde le message de MonCash et écris au même numéro WhatsApp : +1 724 913 3819. Le code marche sur <b>un seul téléphone</b>. Si tu changes de téléphone, écris-nous pour le libérer.</p>
     </div>
     <form id="activateForm" class="stack">
       <label for="codeInput" class="label">Tu as déjà ton code d'activation ?</label>
@@ -202,8 +248,8 @@
       <div class="row"><button type="button" id="btnOwnerOut" class="chip red">Se déconnecter de ce téléphone</button></div>
       <form id="issueForm" class="box stack">
         <strong>Créer un code d'activation</strong>
-        <p class="warn">Avant de créer un code, vérifie dans ton historique MonCash / NatCash que l'argent est bien arrivé. Une capture d'écran peut être falsifiée.</p>
-        <input id="issueName" type="text" aria-label="Nom de l'élève" maxlength="60" placeholder="Nom de l'élève">
+        <p class="warn">Avant de créer un code, vérifie dans ton historique MonCash que l'argent est bien arrivé. Une capture d'écran peut être falsifiée.</p>
+        <input id="issueName" type="text" aria-label="Nom de l'étudiant" maxlength="60" placeholder="Nom de l'étudiant">
         <input id="issueRef" type="text" aria-label="Numéro de transaction" maxlength="60" placeholder="Numéro de transaction (unique)">
         <select id="issueDays" aria-label="Durée du code">
           <option value="30">30 jours (1500 HTG)</option>
@@ -214,7 +260,8 @@
         <p id="issueMsg" class="msg" aria-live="polite"></p>
         <div id="newCode" class="newcode" hidden></div>
       </form>
-      <input id="codeSearch" type="search" aria-label="Chercher un code" placeholder="Chercher un élève, une référence, un code">
+      <div class="row"><button type="button" id="btnCodesFile" class="chip blue">Télécharger la liste</button></div>
+      <input id="codeSearch" type="search" aria-label="Chercher un code" placeholder="Chercher un étudiant, une référence, un code">
       <div id="codes" class="stack codes"></div>
     </div>
   </div>
