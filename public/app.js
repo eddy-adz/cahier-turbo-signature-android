@@ -1124,8 +1124,23 @@ function ownerLogout(message) {
   if (message) { toast(message, true); $('ownerModal').hidden = false; }
 }
 async function loadLicenses() {
-  try { licenses = (await adminApi('list')).licenses; renderLicenses(); }
+  try { const r = await adminApi('list'); licenses = r.licenses; renderUsage(r); renderLicenses(); }
   catch (e) { toast(explain(e), true); }
+}
+// Compteur du site : aujourd'hui et hier, des totaux seulement.
+function renderUsage({ stats, freeMax }) {
+  if (!stats) { $('usage').replaceChildren(h('strong', {}, 'Utilisation du site'), h('p', { class: 'muted' }, 'Compteur indisponible pour le moment.')); return; }
+  const today = Math.floor(Date.now() / 86400000) * 86400000, days = [today, today - 86400000];
+  const sum = (day, ok) => stats.filter((s) => Date.parse(s.window_start) === day && ok(s.key)).reduce((n, s) => n + s.hits, 0);
+  const is = (key) => (k) => k === key, known = ['s-ok', 's-ai_busy', 'f-all'];
+  const rows = [
+    ['Demandes servies', is('s-ok')], [`Part gratuite (${freeMax} par jour)`, is('f-all')], ['IA occupée', is('s-ai_busy')],
+    ['Limite de l\'étudiant atteinte', is('s-rate_limited')], ['Wi-Fi plein', is('s-rate_limited-net')], ['Site plein', is('s-rate_limited-site')],
+    ['Pannes', (k) => !known.includes(k) && !k.startsWith('s-rate_limited')]];
+  $('usage').replaceChildren(h('strong', {}, 'Utilisation du site'),
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { scope: 'col' }, 'Aujourd\'hui'), h('th', { scope: 'col' }, 'Hier'))),
+      h('tbody', {}, rows.map(([label, ok]) => h('tr', {}, h('th', { scope: 'row' }, label), days.map((d) => h('td', {}, String(sum(d, ok)))))))),
+    h('p', { class: 'muted' }, `Le compteur repart à zéro chaque jour à ${new Date(today).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`));
 }
 const paintOffer = (end) => { $('issueDays').options[1].textContent = end ? `60 jours (1500 HTG, offre examens jusqu'au ${frDay(end)})` : '60 jours (3000 HTG)'; };
 async function copy(text) {

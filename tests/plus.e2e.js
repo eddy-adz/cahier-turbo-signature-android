@@ -347,6 +347,16 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     await p.evaluate(() => { window.oui = true; }); await p.click('#btnGenerate'); await p.waitForFunction(() => /Révisions prêtes/.test($('toast').textContent)); assert.ok(ia() > 0); assert.equal(await avis(), 6);
     const n = ia(); await p.evaluate(() => { window.oui = false; $('chatInput').value = 'Encore ?'; return askTutor(new Event('submit')); }); assert.equal(ia(), n + 1); assert.equal(await avis(), 6); await t.c.close();
   });
+  await step('propriétaire : compteur des demandes et des pannes', async () => {
+    const jour = (n) => new Date((Math.floor(Date.now() / JOUR) - n) * JOUR).toISOString(), d0 = jour(0), d1 = jour(1), ping = { ok: true, ai: true, offer: null };
+    const stats = [['s-ok', d0, 412], ['f-all', d0, 390], ['s-rate_limited', d0, 9], ['s-rate_limited-net', d0, 3], ['s-ai_busy', d0, 21], ['s-ai_error', d0, 2], ['s-db_error', d0, 1], ['s-ok', d1, 35]].map(([key, window_start, hits]) => ({ key, window_start, hits }));
+    const ouvre = async (list) => { const t = await phone('compteur', { 'admin/ping': ping, 'admin/list': list }); await t.p.evaluate(() => { $('ownerModal').hidden = false; $('ownerPass').value = 'essai'; $('ownerLogin').requestSubmit(); }); await t.p.waitForSelector('#codes p'); return t; };
+    let t = await ouvre({ licenses: [], stats, freeMax: 1000 }); const txt = await t.p.innerText('#usage');
+    for (const re of [/Demandes servies\s+412\s+35/, /Part gratuite \(1000 par jour\)\s+390\s+0/, /IA occupée\s+21\s+0/, /Wi-Fi plein\s+3\s+0/, /Site plein\s+0\s+0/, /Pannes\s+3\s+0/]) assert.match(txt, re);
+    assert.ok(await t.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await t.p.locator('#usage').scrollIntoViewIfNeeded(); await t.shot('compteur'); await t.c.close();
+    t = await ouvre({ licenses: [], stats: [], freeMax: 1000 }); assert.match(await t.p.innerText('#usage'), /Demandes servies\s+0\s+0/); await t.c.close();
+    for (const list of [{ licenses: [], stats: null, freeMax: 1000 }, { licenses: [] }]) { t = await ouvre(list); assert.match(await t.p.innerText('#usage'), /indisponible/); await t.c.close(); }
+  });
   await step('propriétaire : télécharger la liste de tous les codes, sans danger dans Excel', async () => {
     const l = { id: '1', student: 'Zoé; "la grande"', pay_ref: 'TX123456', code: 'CT-UN', days: 30, created_at: '2026-12-01T10:00:00Z', activated_at: '2026-12-02T10:00:00Z', expires_at: '2027-01-01T10:00:00Z', bound: true };
     const t = await phone('liste', { 'admin/ping': { ok: true, ai: true, offer: null }, 'admin/list': { licenses: [l, { ...l, id: '2', student: '=1+1', pay_ref: '@SUM(A1)', code: 'CT-DEUX', activated_at: null, expires_at: null }] } });

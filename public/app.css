@@ -258,6 +258,10 @@ footer .link,footer a{display:inline-flex;align-items:center;min-height:var(--ci
 .msg.bad{color:var(--faux)}
 .newcode{display:flex;flex-direction:column;gap:8px;padding:14px;border:2px solid var(--juste);border-radius:var(--coin)}
 .mono{font-family:ui-monospace,monospace;font-weight:800}
+#usage{overflow-x:auto}
+#usage table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#usage th{font-weight:400;text-align:left;padding:4px 0}
+#usage td,#usage thead th+th{text-align:right;padding-left:12px}
 .license{border-top:2px solid var(--trait);padding:12px 0;display:flex;flex-direction:column;gap:6px;font-size:.9375rem}
 .license.off{color:var(--faux)}
 
