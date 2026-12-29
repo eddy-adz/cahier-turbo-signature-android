@@ -361,7 +361,7 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     for (const n of ['bienvenue', 'app', 'privacy']) {
       await p.goto(`${base}/${n}.html`); await p.evaluate(() => document.getElementById('lancement')?.remove());
       const phrase = p.getByText('Pour les étudiants universitaires, 18 ans et plus.').first(); assert.ok(await phrase.isVisible(), n);
-      assert.doesNotMatch(await p.content(), /[ée]lève(?!nt)\b|élèves/i, n); await phrase.scrollIntoViewIfNeeded(); if (shots) await p.screenshot({ path: `${shots}/public-${n}.png` });
+      assert.doesNotMatch((await p.content()).replace(/(%[0-9A-F]{2})+/gi, decodeURIComponent), /élève/i, n); // y compris dans les liens WhatsApp await phrase.scrollIntoViewIfNeeded(); if (shots) await p.screenshot({ path: `${shots}/public-${n}.png` });
     }
     const js = fs.readFileSync(path.join(PUB, 'app.js'), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\/\*)/.test(l)).join('\n'); assert.doesNotMatch(js, /élève/i); await c.close();
   });
