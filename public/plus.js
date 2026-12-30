@@ -337,6 +337,16 @@ window.Plus = (() => {
   function build() {
     $('tab-cours').prepend(h('div', { id: 'today', class: 'today', hidden: true }, h('span', { id: 'todayText' }), button('Réviser', 'btn primary', reviewDue, { id: 'btnToday' })));
     $('today').after(h('div', { id: 'welcome', class: 'welcome', hidden: true }, h('h2', {}, 'Première visite ?'), h('p', {}, 'Photographie une page de ton cahier. Tu auras une fiche et des cartes pour réviser.'), button('Voir un exemple', 'btn', openExample)));
+    // Safari peut effacer les données d'un site après 7 jours sans visite, sauf dans l'appli ajoutée à l'écran d'accueil (standalone : true). Un Mac n'a pas d'écran tactile.
+    if (navigator.standalone === false && navigator.maxTouchPoints) $('welcome').after(h('details', { id: 'iphone', class: 'iphone' },
+      h('summary', {}, 'Sur iPhone, ajoute l\'appli pour ne pas perdre tes cahiers'),
+      h('p', {}, 'Safari peut effacer tes cahiers si tu n\'ouvres pas Cahier Turbo pendant 7 jours. Dans l\'appli, ils restent.'),
+      h('ol', {},
+        h('li', {}, 'Dans Safari, touche «\u00a0Partager\u00a0». Si tu ne le vois pas, touche d\'abord «\u00a0•••\u00a0».'),
+        h('li', {}, 'Choisis «\u00a0Sur l\'écran d\'accueil\u00a0».'),
+        h('li', {}, 'Active «\u00a0Ouvrir comme app web\u00a0» si on te le propose, puis touche «\u00a0Ajouter\u00a0».'),
+        h('li', {}, 'Ouvre Cahier Turbo avec sa nouvelle icône. Mets ton code Premium là-bas, pas ici.')),
+      h('p', {}, 'Déjà des cahiers ici ? Ils ne passent pas tout seuls dans l\'appli. Ici, va dans «\u00a0Cahiers\u00a0» et touche «\u00a0Télécharger une copie\u00a0». Puis, dans l\'appli, touche «\u00a0Restaurer une copie\u00a0».')));
     ($('card').closest('.pile') || $('card')).before(h('progress', { id: 'jauge', class: 'jauge', ariaLabel: 'Cartes maîtrisées', hidden: true }));
     for (const b of document.querySelectorAll('[data-rate]')) b.append(hints[b.dataset.rate] = h('small'));
     $('btnRestart').after(button('', 'btn primary', reviewDue, { id: 'btnNextDue', hidden: true }));

@@ -143,6 +143,9 @@ textarea{display:block;resize:vertical;line-height:1.55}
 .today .btn{flex:none;min-height:46px}
 .welcome{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .welcome .btn{border-color:currentColor;min-height:48px}
+.iphone{margin:4px 0 26px;color:var(--sur-champ)}
+.iphone summary{min-height:var(--cible);padding:10px 0;font-weight:700;cursor:pointer}
+.iphone ol{display:grid;gap:10px;margin:14px 0;padding-left:1.4em}
 .empty{display:flex;flex-direction:column;gap:16px}
 
 /* fiche : les mots clés se surlignent en arrivant */

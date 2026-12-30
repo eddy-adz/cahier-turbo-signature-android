@@ -415,6 +415,24 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
       await p.click('[data-tab=biblio]'); assert.ok(await large(), n); await c.close();
     }
   });
+  await step('iPhone : dire d\'ajouter l\'appli pour garder ses cahiers, seulement dans Safari sur iPhone ou iPad', async () => {
+    // standalone : false dans Safari, true dans l'appli ajoutée à l'écran d'accueil, absent ailleurs. Un Mac n'a pas d'écran tactile.
+    const ouvre = async (standalone, options) => {
+      const c = await browser.newContext({ locale: 'fr-FR', serviceWorkers: 'block', ...options }), p = await c.newPage(); p.on('pageerror', (e) => errors.push('iphone ' + e.message));
+      if (standalone !== undefined) await p.addInitScript((v) => Object.defineProperty(navigator, 'standalone', { value: v }), standalone);
+      await p.goto(base + '/app.html?go=1'); await p.evaluate(() => $('lancement')?.remove()); return { p, c, n: await p.locator('#iphone').count() };
+    };
+    const tactile = { hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } };
+    for (const [nom, valeur, options] of [['appli installée', true, tactile], ['Android', undefined, devices['Pixel 7']], ['Mac', false, {}], ['PC', undefined, {}]]) {
+      const { c, n } = await ouvre(valeur, options); assert.equal(n, 0, nom); await c.close();
+    }
+    const { p, c, n } = await ouvre(false, tactile); assert.equal(n, 1);
+    const titre = p.locator('#iphone summary'); assert.match(await titre.textContent(), /iPhone.*perdre tes cahiers/); assert.ok((await titre.boundingBox()).height >= 44);
+    assert.ok(!(await p.locator('#iphone li').first().isVisible())); await titre.focus(); await p.keyboard.press('Enter');
+    const lu = await p.locator('#iphone').innerText(); for (const mot of ['7 jours', 'Partager', 'Sur l\'écran d\'accueil', 'Ouvrir comme app web', 'code Premium', 'Télécharger une copie', 'Restaurer une copie']) assert.ok(lu.includes(mot), mot);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'déborde');
+    await p.click('text=Voir un exemple'); await p.click('[data-tab=cours]'); assert.ok(await titre.isVisible(), 'reste visible avec un cahier'); await c.close();
+  });
   await step('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
   await browser.close(); srv.close();
 })();
