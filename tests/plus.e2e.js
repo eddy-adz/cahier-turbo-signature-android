@@ -201,6 +201,8 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     // Site plein : ce n'est pas la limite de l'élève, et on n'insiste pas.
     r = await send(7, () => [429, { error: 'rate_limited', window: 86400, left: 0, scope: 'site' }]); assert.deepEqual(r.bodies, [5]); assert.match(r.toast, /demandes gratuites du site sont finies/); assert.doesNotMatch(r.toast, /Limite gratuite du jour/);
     assert.ok(r.offer, 'bouton Premium');
+    // Photos du site finies : l'élève sait qu'il peut encore écrire son cours.
+    r = await send(7, () => [429, { error: 'rate_limited', window: 86400, left: 0, scope: 'photos' }]); assert.deepEqual(r.bodies, [5]); assert.match(r.toast, /photos gratuites du site sont finies.*coller ou écrire/); assert.ok(r.offer, 'bouton Premium');
     // Groupe coupé avant 7 Mo, la limite du serveur.
     await p.evaluate(() => { photoPayload = async () => ({ mime: 'image/jpeg', data: 'A'.repeat(2.5e6) }); });
     r = await send(4, ok); assert.deepEqual(r.bodies, [2, 2]);
@@ -399,6 +401,19 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
       assert.doesNotMatch((await p.content()).replace(/(%[0-9A-F]{2})+/gi, decodeURIComponent), /élève/i, n); // y compris dans les liens WhatsApp await phrase.scrollIntoViewIfNeeded(); if (shots) await p.screenshot({ path: `${shots}/public-${n}.png` });
     }
     const js = fs.readFileSync(path.join(PUB, 'app.js'), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\/\*)/.test(l)).join('\n'); assert.doesNotMatch(js, /élève/i); await c.close();
+  });
+  await step('ordinateur : toute la largeur, « Faire ma fiche » visible sans descendre, rien qui se chevauche', async () => {
+    for (const [width, height] of [[1440, 900], [1366, 768], [1000, 700]]) {
+      const c = await browser.newContext({ viewport: { width, height }, locale: 'fr-FR', serviceWorkers: 'block' }), p = await c.newPage(), box = (q) => p.locator(q).boundingBox(), n = width + 'x' + height;
+      p.on('dialog', (d) => d.accept()); await p.goto(base + '/app.html?go=1');
+      const large = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      const go = await box('#btnGenerate'), menu = await box('.tabs'), marque = await box('.brand'), plan = await box('#badgePlan'), gauche = await box('#tab-cours .champ'), droite = await box('#tab-cours .paper');
+      assert.ok(go.y + go.height <= height, n + ' : bouton caché'); assert.ok(gauche.x + gauche.width <= droite.x, n + ' : deux colonnes');
+      assert.ok(marque.x + marque.width < menu.x && menu.x + menu.width < plan.x, n + ' : menu entre la marque et Premium'); assert.ok(await large(), n);
+      await p.fill('#courseTitle', 'Photosynthèse'); await p.fill('#courseText', COURSE); await p.click('#btnGenerate'); await p.waitForSelector('#notesTools:visible');
+      const cote = await box('.subtabs'), fiche = await box('#view-notes'); assert.ok(cote.x + cote.width <= fiche.x, n + ' : menu à côté de la fiche'); assert.ok(await large(), n);
+      await p.click('[data-tab=biblio]'); assert.ok(await large(), n); await c.close();
+    }
   });
   await step('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
   await browser.close(); srv.close();

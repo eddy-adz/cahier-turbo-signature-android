@@ -267,6 +267,24 @@ footer .link,footer a{display:inline-flex;align-items:center;min-height:var(--ci
 .license{border-top:2px solid var(--trait);padding:12px 0;display:flex;flex-direction:column;gap:6px;font-size:.9375rem}
 .license.off{color:var(--faux)}
 
+/* ordinateur : le menu monte dans l'en-tête, le cours et la fiche prennent la largeur */
+@media screen and (min-width:1000px){
+  .shell{max-width:1120px}
+  .top{margin-bottom:24px}
+  .tabs{position:fixed;top:7px;bottom:auto;width:fit-content;margin:0 auto}
+  #tab-cours{display:grid;grid-template:repeat(5,max-content) 1fr/5fr 7fr;column-gap:44px;align-items:start}
+  #tab-cours>*{grid-column:1}
+  #tab-cours>.paper{grid-area:1/2/-1}
+  #courseText{height:max(260px,calc(100dvh - 330px))}
+  #tab-reviser{display:grid;grid-template-columns:180px minmax(0,1fr);column-gap:36px;align-items:start}
+  .review-title{grid-column:1/-1;margin-top:0}
+  .subtabs{position:sticky;top:calc(var(--entete) + 8px);flex-direction:column;margin:0}
+  .subtabs .tab{justify-content:flex-start}
+  .lock{position:static;order:1;margin-left:5px;font-size:.8rem}
+  .notes{font-size:1.125rem}
+  .chat{height:clamp(200px,calc(100dvh - 380px),640px)}
+}
+
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 @media print{
   :root,:root[data-theme]{--champ:#fff!important;--feuille:#fff!important;--texte:#000!important;--cle:transparent!important;--sur-cle:#000!important}

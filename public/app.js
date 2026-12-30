@@ -83,7 +83,7 @@ function toast(msg, bad, keep) {
   const t = $('toast');
   clearTimeout(toastTimer);
   t.textContent = msg;
-  const offer = msg.includes(LIMIT_FREE) || msg.includes(SITE_FULL);
+  const offer = msg.includes(LIMIT_FREE) || msg.includes(SITE_FULL) || msg.includes('photos gratuites');
   if (offer) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: (ev) => { ev.stopPropagation(); t.hidden = true; openPremium(); } }, 'Voir le Premium'));
   t.className = bad ? 'toast bad' : 'toast';
   t.hidden = false;
@@ -132,6 +132,7 @@ function explainCode(e) {
   if (e.code === 'rate_limited') {
     if (!(d.window >= 86400)) return 'Trop d\'essais. Attends quelques minutes.';
     if (d.scope === 'proof') return 'Impossible de vérifier que tu n\'es pas un robot. Recharge la page, ou essaie avec une autre connexion. Ta limite à toi n\'a pas bougé.';
+    if (d.scope === 'photos') return 'Les lectures de photos gratuites du site sont finies pour aujourd\'hui. Tu peux encore coller ou écrire ton cours. Ta limite à toi n\'a pas bougé. Ça revient chaque soir.';
     if (d.scope === 'site') return SITE_FULL + ' : beaucoup d\'étudiants ont travaillé. Ta limite à toi n\'a pas bougé. Ça revient chaque soir.';
     return isPremium() ? 'Limite du jour atteinte. Elle revient chaque soir.' : LIMIT_FREE + ' : elle revient chaque soir. Premium : 60 fiches et 150 lectures de photos par jour.';
   }
