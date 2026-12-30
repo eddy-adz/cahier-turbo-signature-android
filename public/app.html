@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<!-- Seuls nos scripts et la vérification Cloudflare peuvent s'exécuter. Chaque sha256 est l'empreinte d'un <script> écrit dans cette page (le dernier vient de prop.html) : si tu en modifies un, le navigateur affiche la nouvelle empreinte dans sa console. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-m0Tmfraqy73AHnDkBVB4XaSYQyOhKNbs+z6rljPNKFA=' 'sha256-OZJzBJ1HXcQ0n1BmL/zZ/Pirs0LnNKqg/gnE73vtENw=' 'sha256-o058TCia5Jh5/oWyxI94KTUqPEoLMkZ2KcET1dIahxU=' 'sha256-za7sQGLO6W1ELGL3Fxg84BJKMRVkDq8QN5hsFJQLyeE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <script>
 // Un autre site ne doit pas afficher l'appli dans un cadre pour faire cliquer sans le savoir. Seule la version de test (adresse avec « -- ») s'ouvre dans l'éditeur Lovable.
 if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {

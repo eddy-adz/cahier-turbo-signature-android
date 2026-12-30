@@ -112,7 +112,7 @@ const ERRORS = {
   not_activated: 'Saisis à nouveau ton code pour l\'activer sur cet appareil.',
   none: 'Cette fonction est réservée au Premium.',
   unauthorized: 'Mot de passe incorrect.',
-  owner_denied: 'Mot de passe propriétaire refusé : reconnecte-toi.',
+  owner_denied: 'Ta connexion propriétaire est terminée. Écris ton mot de passe.',
   admin_not_configured: 'Ajoute d\'abord le secret ADMIN_PASSWORD dans Lovable.',
   admin_weak: 'Le secret ADMIN_PASSWORD doit contenir au moins 12 caractères.',
   pay_error: 'MonCash ne répond pas. Rien n\'est perdu : réessaie dans quelques minutes.',
@@ -159,7 +159,8 @@ function deviceId() {
 }
 // Page privée du propriétaire (prop.html) : connexion par mot de passe, tout est débloqué, aucune limite.
 const OWNER_SITE = /\/prop(\.html)?$/.test(location.pathname);
-const ownerPw = () => (OWNER_SITE ? String(store.get('ct_owner_pw', '') || '') : '');
+store.del('ct_owner_pw'); // une ancienne version gardait ici le mot de passe en clair
+const ownerOn = () => OWNER_SITE && store.get('ct_owner', false); // affichage seulement : la vraie connexion est un cookie que la page ne peut pas lire
 // Anti-robot (Cloudflare Turnstile) : invisible pour presque tous. Sans preuve après 20 s (ou 30 s après l'arrivée de la case à cocher), on envoie quand même : le serveur garde une part du site pour ces cas.
 let guard = null, proofs = Promise.resolve(''), boxShown = () => {};
 async function openGuard() {
@@ -183,7 +184,7 @@ async function api(route, body, opts = {}) {
   const code = store.get('ct_code', null);
   if (code) headers['x-ct-code'] = code;
   if (opts.admin) headers['x-ct-admin'] = encodeURIComponent(opts.admin);
-  else if (ownerPw()) headers['x-ct-admin'] = encodeURIComponent(ownerPw());
+  else if (ownerOn()) headers['x-ct-admin'] = 'session';
   if ((route === 'notes' || route === 'ocr') && !isPremium()) { const p = await proof(); if (p) headers['x-ct-proof'] = p; }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeout || 125000);
@@ -213,7 +214,7 @@ function aiOk() {
 /* ---------- Premium (affichage seulement : le serveur revérifie à chaque demande) ---------- */
 let premiumWhy = '';
 const premiumUntil = () => Number(store.get('ct_premium', null)?.until) || 0;
-const isPremium = () => (OWNER_SITE ? !!ownerPw() : premiumUntil() > Date.now());
+const isPremium = () => (OWNER_SITE ? ownerOn() : premiumUntil() > Date.now());
 const daysLeft = () => Math.max(1, Math.ceil((premiumUntil() - Date.now()) / 86400000));
 function paintPremium() {
   const on = isPremium(), badge = $('badgePlan');
@@ -1071,11 +1072,9 @@ function renderLibrary() {
 }
 
 /* ---------- espace propriétaire (tout est vérifié par le serveur) ---------- */
-let adminPass = ownerPw();
 let licenses = [];
-const adminApi = (route, body) => api('admin/' + route, body, { admin: adminPass });
+const adminApi = (route, body, pass) => api('admin/' + route, body, { admin: pass });
 function closeOwner() {
-  if (!OWNER_SITE) adminPass = ''; // sur la page propriétaire, la connexion reste enregistrée sur ce téléphone
   licenses = [];
   $('ownerPass').value = '';
   $('ownerErr').textContent = '';
@@ -1092,10 +1091,9 @@ async function loginOwner(ev) {
   if (!pass) return;
   $('btnLogin').disabled = true;
   $('ownerErr').textContent = '';
-  adminPass = pass;
   try {
-    const r = await adminApi('ping');
-    if (OWNER_SITE) { store.set('ct_owner_pw', pass); paintPremium(); }
+    const r = await adminApi('ping', {}, pass);
+    store.set('ct_owner', true); paintPremium();
     $('ownerPass').value = '';
     $('ownerLogin').hidden = true;
     $('ownerDash').hidden = false;
@@ -1103,7 +1101,6 @@ async function loginOwner(ev) {
     paintOffer(r.offer);
     await loadLicenses();
   } catch (e) {
-    adminPass = '';
     $('ownerErr').textContent = explain(e);
   } finally { $('btnLogin').disabled = false; }
 }
@@ -1130,7 +1127,7 @@ async function testAi() {
 // Ouvre l'espace propriétaire ; déjà connecté sur la page propriétaire : directement le tableau de bord.
 async function openOwnerSpace() {
   $('ownerModal').hidden = false;
-  if (OWNER_SITE && adminPass && $('ownerDash').hidden) {
+  if (ownerOn() && $('ownerDash').hidden) {
     $('ownerLogin').hidden = true; $('ownerDash').hidden = false;
     $('aiStatus').textContent = '';
     adminApi('ping').then((r) => paintOffer(r.offer), () => {});
@@ -1138,8 +1135,7 @@ async function openOwnerSpace() {
   }
 }
 function ownerLogout(message) {
-  store.del('ct_owner_pw');
-  adminPass = '';
+  store.del('ct_owner');
   closeOwner();
   paintPremium();
   if (message) { toast(message, true); $('ownerModal').hidden = false; }
@@ -1293,7 +1289,11 @@ function init() {
   $('btnClearChat').addEventListener('click', () => { const c = current(); if (c?.chat?.length && !state.busy.has('chat:' + c.id) && confirm('Effacer la conversation ?')) { c.chat = []; persist(); renderChat(); } });
   $('toast').addEventListener('click', () => { $('toast').hidden = true; });
   $('btnOwner').hidden = !OWNER_SITE; // le bouton n'existe que sur la page privée du propriétaire
-  $('btnOwnerOut').addEventListener('click', () => { ownerLogout(); $('ownerModal').hidden = true; toast('Déconnecté.'); });
+  $('btnOwnerOut').addEventListener('click', async () => {
+    // Seul le serveur peut effacer le cookie : sans réseau, on ne dit pas « Déconnecté ».
+    try { await adminApi('logout'); } catch (e) { if (e.code !== 'owner_denied') { toast(explain(e), true); return; } }
+    ownerLogout(); $('ownerModal').hidden = true; toast('Déconnecté.');
+  });
   $('btnOwner').addEventListener('click', openOwnerSpace);
   $('ownerLogin').addEventListener('submit', loginOwner);
   $('btnTestAi').addEventListener('click', testAi);
@@ -1330,7 +1330,7 @@ function init() {
   paintPremium();
   refreshPremium();
   try { window.Plus?.init(); } catch (e) { console.error(e); } // un supplément en panne ne bloque pas l'appli
-  if (OWNER_SITE && !adminPass) $('ownerModal').hidden = false; // première visite : connexion
+  if (OWNER_SITE && !ownerOn()) $('ownerModal').hidden = false; // première visite : connexion
   // On attend l'heure du serveur, mais un réseau lent ne doit pas bloquer le chronomètre.
   Promise.race([syncExams(), new Promise((resolve) => setTimeout(resolve, 8000))])
     .finally(() => { tick(); setInterval(tick, 1000); });
