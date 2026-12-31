@@ -337,6 +337,13 @@ async function activate(ev) {
 }
 
 /* ---------- navigation ---------- */
+// Les vieux iPhone (iOS 15) perdent l'en-tête collé après ce saut : le décoller un instant le fait redessiner.
+function toTop() {
+  window.scrollTo(0, 0);
+  const top = document.querySelector('.top');
+  top.style.position = 'relative';
+  setTimeout(() => { top.style.position = ''; }, 100);
+}
 function showTab(tab) {
   flush();
   state.tab = tab;
@@ -345,7 +352,7 @@ function showTab(tab) {
   if (tab === 'reviser') renderReview();
   if (tab === 'biblio') renderLibrary();
   window.Plus?.sync();
-  window.scrollTo(0, 0);
+  toTop();
 }
 function canOpen(sub) {
   if (sub === 'notes' || sub === 'cards' || isPremium()) return true;
@@ -904,14 +911,14 @@ async function submitTest(courseId, kind, auto) {
   } finally {
     sending.delete(t.id);
     repaint(courseId);
-    if (state.tab === 'reviser' && state.sub === kind && state.currentId === courseId && find(courseId)?.[kind]?.result) window.scrollTo(0, 0); // la note est en haut
+    if (state.tab === 'reviser' && state.sub === kind && state.currentId === courseId && find(courseId)?.[kind]?.result) toTop(); // la note est en haut
     tick();
   }
 }
 function discard(kind) {
   const c = current();
   if (!c) return;
-  if (c[kind]?.key && !isPremium()) { Object.assign(c[kind], { draft: [], result: null, done: false }); window.scrollTo(0, 0); } // sans Premium, le quiz d'exemple se refait au lieu de disparaître
+  if (c[kind]?.key && !isPremium()) { Object.assign(c[kind], { draft: [], result: null, done: false }); toTop(); } // sans Premium, le quiz d'exemple se refait au lieu de disparaître
   else delete c[kind];
   persist();
   renderReview();
