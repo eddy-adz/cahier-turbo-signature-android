@@ -139,7 +139,7 @@ textarea{display:block;resize:vertical;line-height:1.55}
 @media(max-width:350px){.tools .mini{flex-direction:column;gap:2px;padding:6px 0;border-radius:var(--coin);font-size:.875rem}}
 .close{min-width:var(--cible);min-height:var(--cible);font-size:1.4rem;font-weight:700}
 .today,.welcome{margin:4px 0 26px}
-.today{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700}
+.today{min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700}
 .today .btn{flex:none;min-height:46px}
 .welcome{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .welcome .btn{border-color:currentColor;min-height:48px}

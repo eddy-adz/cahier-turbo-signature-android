@@ -70,7 +70,7 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
   await step('sauvegarde sans secret, restauration, pas de doublon', async () => {
     await page.evaluate(() => { store.set('ct_code', 'CT-SECRET'); });
     await page.click('[data-tab=biblio]');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Télécharger une copie')]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Télécharger une copie")')]);
     const file = await dl.path(), raw = fs.readFileSync(file, 'utf8');
     assert.ok(!raw.includes('SECRET')); assert.equal(JSON.parse(raw).courses.length, 1);
     const inp = page.locator('#tab-biblio input[type=file]');
@@ -420,7 +420,7 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const ouvre = async (standalone, options) => {
       const c = await browser.newContext({ locale: 'fr-FR', serviceWorkers: 'block', ...options }), p = await c.newPage(); p.on('pageerror', (e) => errors.push('iphone ' + e.message));
       if (standalone !== undefined) await p.addInitScript((v) => Object.defineProperty(navigator, 'standalone', { value: v }), standalone);
-      await p.goto(base + '/app.html?go=1'); await p.evaluate(() => $('lancement')?.remove()); return { p, c, n: await p.locator('#iphone').count() };
+      await p.goto(base + '/app.html?go=1'); await p.evaluate(() => $('lancement')?.remove()); return { p, c, n: await p.locator('#iphone:visible').count() };
     };
     const tactile = { hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } };
     for (const [nom, valeur, options] of [['appli installée', true, tactile], ['Android', undefined, devices['Pixel 7']], ['Mac', false, {}], ['PC', undefined, {}]]) {
@@ -432,6 +432,14 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     const lu = await p.locator('#iphone').innerText(); for (const mot of ['7 jours', 'Partager', 'Sur l\'écran d\'accueil', 'Ouvrir comme app web', 'code Premium', 'Télécharger une copie', 'Restaurer une copie']) assert.ok(lu.includes(mot), mot);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'déborde');
     await p.click('text=Voir un exemple'); await p.click('[data-tab=cours]'); assert.ok(await titre.isVisible(), 'reste visible avec un cahier'); await c.close();
+  });
+  await step('première visite : la page ne saute pas, un titre principal et une zone principale', async () => {
+    const c = await browser.newContext({ ...devices['Pixel 7'], locale: 'fr-FR', serviceWorkers: 'block' }), p = await c.newPage();
+    await p.addInitScript(() => { window.saut = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { window.saut += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    await p.route('**/plus.js', async (r) => { await new Promise((f) => setTimeout(f, 700)); await r.continue(); }); // réseau lent
+    await p.goto(base + '/app.html?go=1'); await p.waitForSelector('#welcome:visible'); await p.waitForTimeout(300);
+    const saut = await p.evaluate(() => window.saut); assert.ok(saut < 0.1, 'saut ' + saut);
+    assert.deepEqual(await p.locator('h1').allTextContents(), ['Cahier Turbo']); assert.equal(await p.locator('main #tab-cours').count(), 1); await c.close();
   });
   await step('propriétaire : mot de passe jamais gardé, connexion finie, déconnexion par le serveur', async () => {
     let fini = false; const ou = (ok) => () => (fini ? { error: 'unauthorized', status: 401 } : ok), vu = [];

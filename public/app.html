@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Seuls nos scripts et la vérification Cloudflare peuvent s'exécuter. Chaque sha256 est l'empreinte d'un <script> écrit dans cette page (le dernier vient de prop.html) : si tu en modifies un, le navigateur affiche la nouvelle empreinte dans sa console. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-m0Tmfraqy73AHnDkBVB4XaSYQyOhKNbs+z6rljPNKFA=' 'sha256-OZJzBJ1HXcQ0n1BmL/zZ/Pirs0LnNKqg/gnE73vtENw=' 'sha256-o058TCia5Jh5/oWyxI94KTUqPEoLMkZ2KcET1dIahxU=' 'sha256-za7sQGLO6W1ELGL3Fxg84BJKMRVkDq8QN5hsFJQLyeE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-m0Tmfraqy73AHnDkBVB4XaSYQyOhKNbs+z6rljPNKFA=' 'sha256-OZJzBJ1HXcQ0n1BmL/zZ/Pirs0LnNKqg/gnE73vtENw=' 'sha256-o058TCia5Jh5/oWyxI94KTUqPEoLMkZ2KcET1dIahxU=' 'sha256-wJhhj6xdmNGtrkgOylSFj6oUB70Vw9WShL8CalEMf2E=' 'sha256-za7sQGLO6W1ELGL3Fxg84BJKMRVkDq8QN5hsFJQLyeE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <script>
 // Un autre site ne doit pas afficher l'appli dans un cadre pour faire cliquer sans le savoir. Seule la version de test (adresse avec « -- ») s'ouvre dans l'éditeur Lovable.
 if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
@@ -69,7 +69,7 @@ if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
 </script>
 <div class="shell">
   <header class="top">
-    <span class="brand">Cahier <span class="hl">Turbo</span></span>
+    <h1 class="brand">Cahier <span class="hl">Turbo</span></h1>
     <div class="row">
       <button type="button" id="btnInstall" class="chip blue" hidden>Installer</button>
       <button type="button" id="badgePlan" class="chip gold">Passer Premium</button>
@@ -82,8 +82,40 @@ if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
     <button type="button" data-tab="biblio" data-ic="cahiers" class="tab"><span>Cahiers (<span id="libCount">0</span>)</span></button>
   </nav>
 
+  <main>
   <section id="tab-cours">
+    <div id="today" class="today" hidden><span id="todayText"></span><button type="button" id="btnToday" class="btn primary" hidden>Réviser</button></div>
+    <div id="welcome" class="welcome" hidden>
+      <h2>Première visite ?</h2>
+      <p>Photographie une page de ton cahier. Tu auras une fiche et des cartes pour réviser.</p>
+      <button type="button" id="btnExample" class="btn">Voir un exemple</button>
+    </div>
+    <details id="iphone" class="iphone" hidden>
+      <summary>Sur iPhone, ajoute l'appli pour ne pas perdre tes cahiers</summary>
+      <p>Safari peut effacer tes cahiers si tu n'ouvres pas Cahier Turbo pendant 7 jours. Dans l'appli, ils restent.</p>
+      <ol>
+        <li>Dans Safari, touche «&nbsp;Partager&nbsp;». Si tu ne le vois pas, touche d'abord «&nbsp;•••&nbsp;».</li>
+        <li>Choisis «&nbsp;Sur l'écran d'accueil&nbsp;».</li>
+        <li>Active «&nbsp;Ouvrir comme app web&nbsp;» si on te le propose, puis touche «&nbsp;Ajouter&nbsp;».</li>
+        <li>Ouvre Cahier Turbo avec sa nouvelle icône. Mets ton code Premium là-bas, pas ici.</li>
+      </ol>
+      <p>Déjà des cahiers ici ? Ils ne passent pas tout seuls dans l'appli. Ici, va dans «&nbsp;Cahiers&nbsp;» et touche «&nbsp;Télécharger une copie&nbsp;». Puis, dans l'appli, touche «&nbsp;Restaurer une copie&nbsp;».</p>
+    </details>
     <div id="renew" class="today" hidden><span id="renewText"></span><button type="button" id="btnRenew" class="btn">Prolonger</button></div>
+    <script>
+// Ces blocs sont en haut du cours : s'ils attendaient app.js, la page sauterait. Ici on garde seulement leur place ; paintToday (plus.js) et paintPremium (app.js) décident ensuite.
+(() => {
+  const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const show = (id, on) => { document.getElementById(id).hidden = !on; };
+  const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const saved = get('ct_courses'), courses = Array.isArray(saved) ? saved : [], streak = get('ct_streak'), left = get('ct_premium')?.until - Date.now();
+  show('today', (streak?.n && day - streak.last <= 1) || courses.some((c) => c?.cards?.some?.((_, i) => c.srs?.[i]?.due <= day)));
+  show('welcome', !courses.length);
+  // Safari peut effacer les données d'un site après 7 jours sans visite, sauf dans l'appli ajoutée à l'écran d'accueil (standalone : true). Un Mac n'a pas d'écran tactile.
+  show('iphone', navigator.standalone === false && navigator.maxTouchPoints);
+  show('renew', left > 0 && left <= 5 * 86400000 && !get('ct_order')?.code);
+})();
+</script>
     <div class="champ">
       <div class="between">
         <label for="courseTitle" class="label">Titre du cours</label>
@@ -165,6 +197,7 @@ if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
   <section id="tab-biblio" hidden>
     <div class="paper"><h2>Mes cahiers</h2><div id="library" class="stack"></div></div>
   </section>
+  </main>
 
   <footer>
     <span>Pour les étudiants universitaires, 18 ans et plus.</span>
