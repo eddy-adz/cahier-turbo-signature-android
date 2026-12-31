@@ -222,7 +222,7 @@ function paintPremium() {
   badge.textContent = OWNER_SITE ? (on ? 'Propriétaire' : 'Se connecter')
     : on ? `Premium (${daysLeft()} j)` : 'Passer Premium';
   badge.className = on ? (soon ? 'chip orange' : 'chip green') : 'chip gold';
-  document.querySelectorAll('.lock').forEach((x) => { x.hidden = on; });
+  document.querySelectorAll('.lock').forEach((x) => { x.hidden = canOpen(x.closest('[data-sub]').dataset.sub); });
   const next = store.get('ct_order', null)?.code; // un code déjà payé prendra la suite tout seul
   $('renew').hidden = OWNER_SITE || !on || daysLeft() > 5 || !!next;
   $('renewText').textContent = `Ton Premium finit dans ${daysLeft()} jour${daysLeft() > 1 ? 's' : ''}.`;
@@ -351,7 +351,7 @@ function canOpen(sub) {
   if (sub === 'notes' || sub === 'cards' || isPremium()) return true;
   const c = current();
   // Une copie en cours ou déjà corrigée reste consultable, même après expiration.
-  return (sub === 'exam' && !!c?.exam) || (sub === 'quiz' && !!c?.quiz?.result);
+  return !!c?.example || (sub === 'exam' && !!c?.exam) || (sub === 'quiz' && !!c?.quiz?.result);
 }
 function showSub(sub) {
   if (!canOpen(sub)) { openPremium(); return; }
@@ -381,8 +381,10 @@ function loadScript(src) {
   });
   return scripts[src];
 }
+const untouchedExample = (c) => !!c?.example && c.text === c.source;
 function target(defaultTitle) {
   let c = flush();
+  if (untouchedExample(c)) { newCourse(); c = null; } // le cours de l'étudiant ne se mélange pas à l'exemple
   if (!c) { c = createCourse(defaultTitle, ''); fillEditor(); persist(); }
   if (!c.title && defaultTitle) { c.title = defaultTitle; if (c.id === state.currentId) $('courseTitle').value = defaultTitle; persist(); }
   return c.id;
@@ -715,6 +717,7 @@ async function generate() {
   if (state.busy.has('notes')) return;
   const c = flush();
   if (!c || c.text.trim().length < 40 || wordCount(c.text) < 8) { toast('Ajoute d\'abord ton cours (au moins quelques phrases).', true); return; }
+  if (untouchedExample(c)) { toast('Cet exemple est déjà prêt. Ajoute ton propre cours pour avoir ta fiche.'); return; }
   if (!aiOk()) return;
   const { id, text } = c;
   state.busy.add('notes');
@@ -748,6 +751,11 @@ async function generate() {
     const now = find(id);
     if (!now) return;
     Object.assign(now, { notes, cards, queue: cards.map((_, i) => i), srs: {}, source: text });
+    if (now.example) { // l'étudiant a remplacé le texte : le reste de l'exemple ne correspond plus
+      delete now.example;
+      delete now.chat;
+      for (const kind of ['quiz', 'exam']) if (now[kind]?.id === 'exemple') delete now[kind];
+    }
     persist();
     toast(`Révisions prêtes : ${titleOf(now)}`);
     if (state.currentId === id) { state.sub = 'notes'; state.flipped = false; showTab('reviser'); }
@@ -881,7 +889,7 @@ async function submitTest(courseId, kind, auto) {
   persist();
   repaint(courseId);
   try {
-    const r = await api('submit', { id: t.id, answers: t.draft });
+    const r = t.key ? { result: window.Plus.mark(t) } : await api('submit', { id: t.id, answers: t.draft });
     const now = find(courseId)?.[kind];
     if (now && now.id === t.id) { Object.assign(now, { result: r.result, draft: r.answers || now.draft }); window.Plus?.scored(find(courseId), kind, t.id, r.result); persist(); }
     if (kind === 'exam') toast(`Examen corrigé : ${fr(r.result.score)} / ${r.result.max}`);
@@ -896,13 +904,15 @@ async function submitTest(courseId, kind, auto) {
   } finally {
     sending.delete(t.id);
     repaint(courseId);
+    if (state.tab === 'reviser' && state.sub === kind && state.currentId === courseId && find(courseId)?.[kind]?.result) window.scrollTo(0, 0); // la note est en haut
     tick();
   }
 }
 function discard(kind) {
   const c = current();
   if (!c) return;
-  delete c[kind];
+  if (c[kind]?.key && !isPremium()) { Object.assign(c[kind], { draft: [], result: null, done: false }); window.scrollTo(0, 0); } // sans Premium, le quiz d'exemple se refait au lieu de disparaître
+  else delete c[kind];
   persist();
   renderReview();
   tick();
@@ -920,12 +930,15 @@ function renderTest(kind) {
     return;
   }
   const busy = sending.has(t.id);
+  if (t.note) body.append(h('p', { class: 'muted' }, t.note));
   if (t.result) {
     const r = t.result;
     body.append(h('div', { class: 'score' },
       h('strong', {}, h('span', { class: 'sr' }, 'Note : '), `${fr(r.score)} / ${r.max}`),
       h('p', {}, r.late ? 'Copie rendue hors délai : cette note ne compte pas.' : r.score >= r.max * 0.8 ? 'Très bien.' : r.score >= r.max * 0.5 ? 'Assez bien. Relis les corrections.' : 'À revoir. Reprends tes cartes, puis recommence.')));
-    body.append(...questionList(c, kind, true), button(exam ? 'Nouvel examen' : 'Nouveau quiz', 'btn dark', () => discard(kind)));
+    body.append(...questionList(c, kind, true));
+    if (t.key && !isPremium()) body.append(button('Refaire le quiz', 'btn', () => discard(kind)));
+    body.append(isPremium() ? button(exam ? 'Nouvel examen' : 'Nouveau quiz', 'btn dark', () => discard(kind)) : button('Voir Premium', 'btn dark', openPremium));
     window.Plus?.scores(c, kind, body);
     return;
   }
@@ -983,6 +996,7 @@ function renderChat() {
   for (const m of c?.chat || []) box.append(h('div', { class: m.role === 'user' ? 'bubble me' : 'bubble' }, m.role === 'user' ? m.text : rich(m.text)));
   const waiting = c && state.busy.has('chat:' + c.id);
   if (waiting) box.append(h('div', { class: 'bubble' }, 'Je réfléchis...'));
+  if (c?.example && !isPremium()) box.append(h('p', { class: 'muted' }, 'Échange d\'exemple. Avec Premium, tu poses tes propres questions.'));
   $('chatSend').disabled = !!waiting;
   box.scrollTop = box.scrollHeight;
 }

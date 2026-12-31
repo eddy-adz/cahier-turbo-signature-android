@@ -165,6 +165,37 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     await p.click('[data-sub=cards]'); assert.match(await p.textContent('[data-rate=easy]'), /demain/); await p.click('[data-rate=easy]');
     assert.equal(await p.evaluate(() => $('jauge').value), 1); await p.click('[data-tab=cours]'); assert.ok(!(await p.isVisible('#welcome'))); assert.equal(calls, 0);
   });
+  await step('exemple complet sans Premium : quiz à faire, examen corrigé, tuteur, aucune demande à l\'IA', async () => {
+    const c = await browser.newContext({ ...devices['Pixel 7'], locale: 'fr-FR', serviceWorkers: 'block' }), p = await c.newPage(), calls = [];
+    p.on('pageerror', (e) => errors.push('exemple ' + e.message)); p.on('dialog', (d) => d.accept()); p.on('request', (r) => { const m = r.url().match(/ct\/(notes|ocr|quiz|exam|submit|attempt|chat)$/); if (m) calls.push(m[1]); });
+    const snap = (n) => shots && p.screenshot({ path: `${shots}/${n}.png`, fullPage: true });
+    await p.goto(base + '/app.html?go=1'); await p.click('text=Voir un exemple'); assert.equal(await p.locator('.lock:visible').count(), 0, 'cadenas sur l\'exemple');
+    await p.click('[data-sub=quiz]'); assert.equal(await p.locator('#quizBody .q').count(), 8); await snap('exemple-quiz');
+    // Une bonne réponse, sept mauvaises : la note vient des réponses de l'étudiant.
+    const key = await p.evaluate(() => current().quiz.key.map((k) => k.correct));
+    for (let i = 0; i < 8; i++) await p.locator('#quizBody .q').nth(i).locator('.opt').nth(i ? (key[i] + 1) % 4 : key[0]).click();
+    await p.click('text=Corriger mon quiz'); await p.waitForSelector('#quizBody .score'); assert.match(await p.innerText('#quizBody .score'), /1 \/ 8/);
+    assert.ok(await p.evaluate(() => { const r = document.querySelector('#quizBody .score').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'note hors de l\'écran après la correction');
+    assert.equal(await p.locator('#quizBody .opt.right').count(), 8); assert.equal(await p.locator('#quizBody .opt.wrong').count(), 7); await snap('exemple-quiz-corrige');
+    await p.click('#quizBody >> text=Voir Premium'); assert.ok(await p.isVisible('#premiumModal')); await p.keyboard.press('Escape'); assert.ok(await p.isVisible('#quizBody .score'), 'quiz perdu');
+    // Refaire ou abandonner remet le quiz d'exemple à zéro : sans Premium, il ne doit jamais disparaître.
+    for (const again of ['Refaire le quiz', 'Abandonner et recommencer']) {
+      await p.click('#quizBody >> text=' + again); assert.equal(await p.locator('#quizBody .q').count(), 8, again); assert.equal(await p.locator('#quizBody input:checked').count(), 0); assert.equal(await p.locator('#quizBody .score').count(), 0);
+      await p.locator('#quizBody .opt').first().click();
+    }
+    await p.click('[data-sub=exam]'); assert.match(await p.innerText('#examBody .score'), /14 \/ 20/); assert.equal(await p.locator('#examBody .q').count(), 17); assert.ok(!(await p.isVisible('#examTimer'))); await snap('exemple-examen');
+    const [pts, max, score] = await p.evaluate(() => { const { details: d, score } = current().exam.result; return [d.reduce((n, x) => n + x.points, 0), d.reduce((n, x) => n + x.max, 0), score]; }); assert.deepEqual([pts, max], [score, 20]);
+    await p.click('[data-sub=tutor]'); assert.equal(await p.locator('#chat .bubble').count(), 3); await snap('exemple-tuteur');
+    await p.fill('#chatInput', 'Et la nuit ?'); await p.click('#chatSend'); assert.ok(await p.isVisible('#premiumModal'), 'le tuteur reste Premium'); await p.keyboard.press('Escape');
+    await p.evaluate(() => { store.set('ct_ai_ok', true); generate(); }); assert.match(await p.innerText('#toast'), /déjà prêt/, 'refaire l\'exemple utiliserait l\'IA');
+    // Son propre cahier : rien de l'exemple ne le suit, et le Premium reste fermé.
+    await p.click('[data-tab=cours]'); await p.setInputFiles('#fileInput', { name: 'droit.txt', mimeType: 'text/plain', buffer: Buffer.from(COURSE) }); await p.waitForFunction(() => state.courses.length === 2);
+    assert.equal(await p.inputValue('#courseText'), COURSE); await p.click('[data-tab=reviser]'); assert.equal(await p.locator('.lock:visible').count(), 3); await p.click('[data-sub=quiz]'); assert.ok(await p.isVisible('#premiumModal')); await p.keyboard.press('Escape');
+    assert.deepEqual(calls, []);
+    // Texte de l'exemple remplacé à la main, puis nouvelle fiche : le quiz et l'examen d'exemple partent.
+    await p.evaluate(() => { store.set('ct_ai_ok', true); openCourse(state.courses[1].id); }); await p.fill('#courseText', COURSE + ' ' + COURSE); await p.click('#btnGenerate'); await p.waitForFunction(() => current().source === current().text);
+    assert.deepEqual(await p.evaluate(() => ['example', 'quiz', 'exam', 'chat'].filter((k) => current()[k])), []); await c.close();
+  });
   await step('clavier : importer un fichier est accessible', async () => { await page.focus('#fileInput'); assert.equal(await page.evaluate(() => document.activeElement.id), 'fileInput'); });
   await step('police du titre chargée, aucun texte de bouton coupé', async () => {
     const r = await page.evaluate(async () => { await document.fonts.ready; return { font: document.fonts.check('800 20px Titre'), cut: [...document.querySelectorAll('button')].filter((b) => b.checkVisibility() && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)).map((b) => b.textContent) }; });
@@ -314,7 +345,10 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     assert.deepEqual(await t.p.locator('#examBody h3').allTextContents(), ['Partie 1 : choix multiples', 'Partie 2 : questions courtes', 'Partie 3 : exercice', 'Partie 4 : réponse rédigée']);
     assert.match(await t.p.innerText('#examBody .enonce'), /reçoit :\n- 10 lux\n- 20 lux/); const txt = await t.p.innerText('#examBody'); assert.match(txt, /1\. Choix 0 \(0,5 pt\)/); assert.match(txt, /17\. Rédige G \(6 pts\)/);
     await t.p.locator('#examBody .enonce').scrollIntoViewIfNeeded(); await t.shot('examen'); await t.p.click('text=Rendre ma copie'); await t.p.waitForSelector('#examBody .score');
-    assert.match(await t.p.innerText('#examBody'), /8,5 \/ 20/); assert.match(await t.p.innerText('#examBody'), /0,5\/6/); await t.shot('examen-corrige'); await t.c.close();
+    assert.match(await t.p.innerText('#examBody'), /8,5 \/ 20/); assert.match(await t.p.innerText('#examBody'), /0,5\/6/); await t.shot('examen-corrige');
+    // La note est à l'écran ; si l'étudiant lit autre chose pendant la correction, sa page ne bouge pas.
+    assert.ok(await t.p.evaluate(() => { const r = document.querySelector('#examBody .score').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'note hors de l\'écran après la correction');
+    await t.p.click('[data-sub=notes]'); assert.equal(await t.p.evaluate(async () => { Object.assign(current().exam, { result: null, done: true }); document.body.style.minHeight = '3000px'; window.scrollTo(0, 500); await submitTest(current().id, 'exam'); return current().exam.result ? scrollY : 'pas corrigé'; }), 500); await t.c.close();
   });
   await step('panne du serveur : le numéro d\'erreur est affiché, pas pour un simple refus', async () => {
     const t = await phone('numero', { status: statut(20) }, actif(20)); await t.p.waitForTimeout(200);
