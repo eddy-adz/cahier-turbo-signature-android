@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Seuls nos scripts et la vérification Cloudflare peuvent s'exécuter. Chaque sha256 est l'empreinte d'un <script> écrit dans cette page (le dernier vient de prop.html) : si tu en modifies un, le navigateur affiche la nouvelle empreinte dans sa console. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-m0Tmfraqy73AHnDkBVB4XaSYQyOhKNbs+z6rljPNKFA=' 'sha256-OZJzBJ1HXcQ0n1BmL/zZ/Pirs0LnNKqg/gnE73vtENw=' 'sha256-o058TCia5Jh5/oWyxI94KTUqPEoLMkZ2KcET1dIahxU=' 'sha256-wJhhj6xdmNGtrkgOylSFj6oUB70Vw9WShL8CalEMf2E=' 'sha256-za7sQGLO6W1ELGL3Fxg84BJKMRVkDq8QN5hsFJQLyeE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'sha256-m0Tmfraqy73AHnDkBVB4XaSYQyOhKNbs+z6rljPNKFA=' 'sha256-OZJzBJ1HXcQ0n1BmL/zZ/Pirs0LnNKqg/gnE73vtENw=' 'sha256-o058TCia5Jh5/oWyxI94KTUqPEoLMkZ2KcET1dIahxU=' 'sha256-YYMDOiNerkczzvKSiKz+9FM16eBFECLMifV5D+tzIlo=' 'sha256-za7sQGLO6W1ELGL3Fxg84BJKMRVkDq8QN5hsFJQLyeE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <script>
 // Un autre site ne doit pas afficher l'appli dans un cadre pour faire cliquer sans le savoir. Seule la version de test (adresse avec « -- ») s'ouvre dans l'éditeur Lovable.
 if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
@@ -102,6 +102,7 @@ if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
       <p>Déjà des cahiers ici ? Ils ne passent pas tout seuls dans l'appli. Ici, va dans «&nbsp;Cahiers&nbsp;» et touche «&nbsp;Télécharger une copie&nbsp;». Puis, dans l'appli, touche «&nbsp;Restaurer une copie&nbsp;».</p>
     </details>
     <div id="renew" class="today" hidden><span id="renewText"></span><button type="button" id="btnRenew" class="btn">Prolonger</button></div>
+    <div id="copie" class="today" hidden><span id="copieText">Tes cours sont seulement sur ce téléphone. Garde une copie.</span><button type="button" id="btnCopie" class="btn">Télécharger</button><button type="button" id="btnPlusTard" class="link">Plus tard</button></div>
     <script>
 // Ces blocs sont en haut du cours : s'ils attendaient app.js, la page sauterait. Ici on garde seulement leur place ; paintToday (plus.js) et paintPremium (app.js) décident ensuite.
 (() => {
@@ -111,6 +112,7 @@ if (top !== self && !/--|\.lovableproject\.com$/.test(location.hostname)) {
   const saved = get('ct_courses'), courses = Array.isArray(saved) ? saved : [], streak = get('ct_streak'), left = get('ct_premium')?.until - Date.now();
   show('today', (streak?.n && day - streak.last <= 1) || courses.some((c) => c?.cards?.some?.((_, i) => c.srs?.[i]?.due <= day)));
   show('welcome', !courses.length);
+  show('copie', courses.filter((c) => c?.text && !c.example && !c.saved).length >= 3 && !(get('ct_copie') > day));
   // Safari peut effacer les données d'un site après 7 jours sans visite, sauf dans l'appli ajoutée à l'écran d'accueil (standalone : true). Un Mac n'a pas d'écran tactile.
   show('iphone', navigator.standalone === false && navigator.maxTouchPoints);
   show('renew', left > 0 && left <= 5 * 86400000 && !get('ct_order')?.code);

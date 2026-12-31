@@ -68,6 +68,10 @@ window.Plus = (() => {
       n ? plural(n, 'carte à revoir aujourd\'hui', 'cartes à revoir aujourd\'hui') : 'Rien à revoir aujourd\'hui',
     ].filter(Boolean).join(', ');
     $('btnToday').hidden = !n;
+    const alone = state.courses.filter((c) => c.text && !c.example && !c.saved).length; // même règle dans app.html
+    if (!$('copie')) return;
+    $('copie').hidden = alone < 3 || store.get('ct_copie', 0) > dayNum(); // ct_copie : jour où le rappel revient après « Plus tard »
+    $('copieText').textContent = `${alone} cours sont seulement sur ce téléphone. Garde une copie.`;
   }
   const inDays = (n) => (n <= 1 ? 'demain' : `dans ${n} j`);
   function cards(c) {
@@ -202,6 +206,9 @@ window.Plus = (() => {
     flush();
     if (!state.courses.length) { toast('Aucun cahier à sauvegarder.', true); return; }
     saveFile('', 'json', backupFile());
+    for (const c of state.courses) c.saved = true;
+    persist();
+    paintToday();
     toast('Sauvegarde téléchargée. Garde ce fichier (Drive, WhatsApp, ordinateur...).');
   }
   /* Ajoute sans jamais écraser un cahier déjà présent sur ce téléphone. */
@@ -224,7 +231,7 @@ window.Plus = (() => {
     let courses = null;
     try {
       const d = JSON.parse(await file.text());
-      if (d?.app === 'cahier-turbo' && Array.isArray(d.courses)) courses = d.courses.slice(0, 1000).map(cleanCourse).filter(Boolean);
+      if (d?.app === 'cahier-turbo' && Array.isArray(d.courses)) courses = d.courses.slice(0, 1000).map(cleanCourse).filter(Boolean).map((c) => ({ ...c, saved: true }));
     } catch { /* refusé plus bas */ }
     if (!courses) { toast('Ce fichier n\'est pas une sauvegarde Cahier Turbo.', true); return; }
     flush();
@@ -405,6 +412,8 @@ window.Plus = (() => {
   function build() {
     $('btnToday')?.addEventListener('click', reviewDue);
     $('btnExample')?.addEventListener('click', openExample);
+    $('btnCopie')?.addEventListener('click', saveBackup);
+    $('btnPlusTard')?.addEventListener('click', () => { store.set('ct_copie', dayNum() + 7); paintToday(); toast('D\'accord. Le rappel revient dans 7 jours.'); });
     ($('card').closest('.pile') || $('card')).before(h('progress', { id: 'jauge', class: 'jauge', ariaLabel: 'Cartes maîtrisées', hidden: true }));
     for (const b of document.querySelectorAll('[data-rate]')) b.append(hints[b.dataset.rate] = h('small'));
     $('btnRestart').after(button('', 'btn primary', reviewDue, { id: 'btnNextDue', hidden: true }));

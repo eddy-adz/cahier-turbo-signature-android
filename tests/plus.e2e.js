@@ -505,6 +505,36 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     }
     await c.close();
   });
+  await step('rappel de sauvegarde : dès 3 cours pas encore copiés, l\'exemple ne compte pas', async () => {
+    const cours = (n, x = {}) => ({ id: 'c_' + n, title: 'Cours ' + n, text: COURSE, ...x }), exemple = cours('ex', { example: true, source: COURSE });
+    let t = await phone('copie2', {}, { seed: { ct_courses: [exemple, cours(1), cours(2)] } }); await t.p.waitForTimeout(200); assert.ok(!(await t.p.isVisible('#copie'))); await t.c.close();
+    t = await phone('copie3', {}, { seed: { ct_courses: [exemple, cours(1), cours(2), cours(3)] } }); await t.p.waitForSelector('#copie:visible'); await t.shot('copie');
+    assert.equal(await t.p.textContent('#copieText'), '3 cours sont seulement sur ce téléphone. Garde une copie.');
+    const [dl] = await Promise.all([t.p.waitForEvent('download'), t.p.click('#btnCopie')]), fichier = fs.readFileSync(await dl.path(), 'utf8');
+    assert.equal(JSON.parse(fichier).courses.length, 4); assert.ok(!(await t.p.isVisible('#copie')));
+    await t.p.reload(); await t.p.waitForTimeout(200); assert.ok(!(await t.p.isVisible('#copie')), 'revient après la copie');
+    await t.p.evaluate(() => { for (const i of [4, 5, 6]) createCourse('Cours ' + i, 'texte'); fillEditor(); showTab('cours'); }); assert.match(await t.p.textContent('#copieText'), /^3 cours/); assert.ok(await t.p.isVisible('#copie')); await t.c.close();
+    t = await phone('copieRendue', {}); await t.p.click('[data-tab=biblio]'); await t.p.locator('#tab-biblio input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(fichier) });
+    await t.p.waitForFunction(() => state.courses.length === 4); await t.p.click('[data-tab=cours]'); assert.ok(!(await t.p.isVisible('#copie')), 'cours restaurés : la copie existe déjà'); await t.c.close();
+  });
+  await step('rappel de sauvegarde : « Plus tard » le cache 7 jours, puis il revient', async () => {
+    const cours = [1, 2, 3].map((n) => ({ id: 'c_' + n, title: 'Cours ' + n, text: COURSE })), { p, c } = await phone('plustard', {}, { seed: { ct_courses: cours } });
+    const visible = async (jours) => { await p.clock.setFixedTime(Date.now() + jours * JOUR); await p.reload(); await p.waitForTimeout(200); return p.isVisible('#copie'); };
+    await p.click('#btnPlusTard', { timeout: 3000 }); assert.ok(!(await p.isVisible('#copie'))); assert.match(await p.textContent('#toast'), /7 jours/);
+    assert.equal(await p.evaluate(() => state.courses.some((x) => x.saved)), false, 'aucune copie faite');
+    assert.ok(!(await visible(0))); assert.ok(!(await visible(6))); assert.ok(await visible(7)); await c.close();
+  });
+  await step('cours sans titre : ses premiers mots servent de nom', async () => {
+    const { p, c } = await phone('sanstitre', {}, { seed: { ct_courses: [{ id: 'c_a', title: '', text: '  ' + COURSE }, { id: 'c_b', title: '', text: '' }, { id: 'c_c', title: 'Mon titre', text: COURSE }] } });
+    await p.click('[data-tab=biblio]'); assert.deepEqual(await p.locator('#library .book strong').allTextContents(), ['La photosynthèse permet aux plantes de', 'Cours sans titre', 'Mon titre']); await c.close();
+  });
+  await step('Premium de 30 jours : jamais 31, même si le téléphone retarde un peu', async () => {
+    const reste = 30 * JOUR + 120000, { p, c } = await phone('trente', { status: { premium: true, until: Date.now() + reste } }, { seed: { ct_code: 'CT-AAAA', ct_premium: { until: Date.now() + reste } } });
+    await p.waitForTimeout(200); assert.equal(await p.textContent('#badgePlan'), 'Premium (30 j)'); await c.close();
+  });
+  await step('confidentialité : seulement les services utilisés', async () => {
+    const lu = fs.readFileSync(path.join(PUB, 'privacy.html'), 'utf8'); assert.doesNotMatch(lu, /Mistral/); assert.match(lu, /NVIDIA, Groq, OpenRouter ou Cloudflare/);
+  });
   await step('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
   await browser.close(); srv.close();
 })();

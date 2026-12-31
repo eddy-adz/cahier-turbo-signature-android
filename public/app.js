@@ -40,7 +40,7 @@ function persist() {
 const find = (id) => state.courses.find((c) => c.id === id) || null;
 const current = () => find(state.currentId);
 const today = () => new Date().toLocaleDateString('fr-FR');
-const titleOf = (c) => c.title || 'Cours sans titre';
+const titleOf = (c) => c.title || (c.text || '').slice(0, 200).trim().split(/\s+/).slice(0, 6).join(' ') || 'Cours sans titre';
 const wordCount = (t) => (t && t.trim() ? t.trim().split(/\s+/).length : 0);
 
 function newId() { return 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -215,7 +215,8 @@ function aiOk() {
 let premiumWhy = '';
 const premiumUntil = () => Number(store.get('ct_premium', null)?.until) || 0;
 const isPremium = () => (OWNER_SITE ? ownerOn() : premiumUntil() > Date.now());
-const daysLeft = () => Math.max(1, Math.ceil((premiumUntil() - Date.now()) / 86400000));
+// Un quart d'heure de tolérance : l'horloge du téléphone peut retarder, et 30 jours s'affichaient 31.
+const daysLeft = () => Math.max(1, Math.ceil((premiumUntil() - Date.now()) / 86400000 - 0.01));
 function paintPremium() {
   const on = isPremium(), badge = $('badgePlan');
   const soon = !OWNER_SITE && on && daysLeft() <= 5;
