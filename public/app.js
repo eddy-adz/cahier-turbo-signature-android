@@ -1062,6 +1062,7 @@ function newCourse() {
   state.flipped = false;
   fillEditor();
   persist();
+  window.Plus?.sync();
   toast('Nouveau cours.');
 }
 function renderLibrary() {

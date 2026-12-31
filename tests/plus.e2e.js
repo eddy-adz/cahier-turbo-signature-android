@@ -524,6 +524,12 @@ const COURSE = 'La photosynthèse permet aux plantes de fabriquer du sucre avec 
     assert.equal(await p.evaluate(() => state.courses.some((x) => x.saved)), false, 'aucune copie faite');
     assert.ok(!(await visible(0))); assert.ok(!(await visible(6))); assert.ok(await visible(7)); await c.close();
   });
+  await step('rappel de sauvegarde : sort dès « Nouveau cours » après le 3e cours écrit', async () => {
+    const { p, c } = await phone('rappelNouveau', {}), vu = [];
+    for (const n of [1, 2, 3]) { await p.fill('#courseText', 'texte ' + n); await p.click('#btnNew'); vu.push(await p.isVisible('#copie')); }
+    assert.deepEqual(vu, [false, false, true]); assert.match(await p.textContent('#toast'), /Nouveau cours/); assert.equal(await p.inputValue('#courseText'), '');
+    await p.click('#btnPlusTard'); await p.fill('#courseText', 'texte 4'); await p.click('#btnNew'); assert.ok(!(await p.isVisible('#copie')), '« Plus tard » respecté'); await c.close();
+  });
   await step('cours sans titre : ses premiers mots servent de nom', async () => {
     const { p, c } = await phone('sanstitre', {}, { seed: { ct_courses: [{ id: 'c_a', title: '', text: '  ' + COURSE }, { id: 'c_b', title: '', text: '' }, { id: 'c_c', title: 'Mon titre', text: COURSE }] } });
     await p.click('[data-tab=biblio]'); assert.deepEqual(await p.locator('#library .book strong').allTextContents(), ['La photosynthèse permet aux plantes de', 'Cours sans titre', 'Mon titre']); await c.close();
